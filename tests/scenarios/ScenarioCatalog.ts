@@ -409,7 +409,7 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     id: 'extend-into-a-triangle',
     kind: 'extend',
     links: [...chain('a', 'b', 'c'), link('b', 'd'), link('c', 'd')],
-    stations: [station('a', 0, 0, served), station('b', 1, 0, served), station('c', 2, 0, served), station('d', 1.5, 1)],
+    stations: [station('a', 0, 0, served), station('b', 1, 0, served), station('c', 2, 0, served), station('d', 1.5, 2)],
     title: 'Into a triangle',
   },
   {
