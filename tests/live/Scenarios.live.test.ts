@@ -129,6 +129,24 @@ function forksOf(builder: LiveNetworkBuilder, selects: PanelSnapshot['selects'])
     .sort()
 }
 
+async function keepOnlyStops(
+  builder: LiveNetworkBuilder,
+  firstStation: string,
+  stops: readonly string[],
+): Promise<void> {
+  const stopNames = JSON.stringify(stops.map((stationId) => builder.nameOf(stationId)))
+  const { routeId, stNodeIds } = await control.evaluate<{ routeId: string, stNodeIds: string[] }>(`(() => {
+    const state = window.__subwayBuilder_storeCallbacks__.getState()
+    const nameOf = new Map()
+    for (const station of state.stations) for (const platform of station.stNodeIds ?? []) nameOf.set(platform, station.name)
+    const route = state.routes.find((candidate) => candidate.tempParentId == null
+      && candidate.stNodes.some((platform) => nameOf.get(platform.id) === ${JSON.stringify(builder.nameOf(firstStation))}))
+    const kept = route.stNodes.slice(0, -1).filter((platform) => ${stopNames}.includes(nameOf.get(platform.id)))
+    return { routeId: route.id, stNodeIds: kept.map((platform) => platform.id) }
+  })()`)
+  await control.call('set_route_stops', { routeId, stNodeIds })
+}
+
 function named(builder: LiveNetworkBuilder, ids: readonly string[]): string[] {
   return ids.map((id) => builder.nameOf(id))
 }
@@ -159,12 +177,19 @@ async function runExtend(scenario: ExtendScenario): Promise<void> {
       routeGroups.set(routeId, [...(routeGroups.get(routeId) ?? []), spec.id])
     }
   }
+  const { stops } = scenario.expected
+  if (stops !== undefined) {
+    routeGroups.set('route-1', [...scenario.expected.line])
+  }
   const servedStations = new Set([...routeGroups.values()].flat())
   const sameRoute = (from: string, to: string): boolean =>
     [...routeGroups.values()].some((group) => group.includes(from) && group.includes(to))
   await builder.build(servedStations, scenario.links.filter((link) => sameRoute(link.between[0], link.between[1])))
   const line = scenario.expected.line
   await createLineFor(builder, [line[0] ?? '', line.at(-1) ?? ''])
+  if (stops !== undefined) {
+    await keepOnlyStops(builder, line[0] ?? '', stops)
+  }
   for (const [routeId, group] of routeGroups) {
     if (routeId !== 'route-1') {
       await createLineFor(builder, [group[0] ?? '', group.at(-1) ?? ''])
