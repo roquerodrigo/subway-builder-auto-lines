@@ -1,9 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  // Mirrors scripts/build.mjs and tsconfig: JSX compiles to `h`, which every .tsx
-  // imports from infrastructure/ui/react — so tests exercise the same host-React
-  // wiring the game uses, rather than a bundled React the mod never ships.
   oxc: {
     jsx: {
       pragma: 'h',
@@ -11,8 +8,6 @@ export default defineConfig({
       runtime: 'classic',
     },
   },
-  // Mirrors the `@/*` paths in tsconfig, which esbuild reads on its own but vite
-  // does not.
   resolve: {
     alias: {
       '@': new URL('./src', import.meta.url).pathname,
@@ -20,22 +15,7 @@ export default defineConfig({
   },
   test: {
     coverage: {
-      exclude: [
-        // Not code — the mod's metadata, validated by scripts/package-release.mjs.
-        'src/manifest.json',
-        // Type-only contracts: no statements to cover. Named one by one rather than
-        // excluding the whole directory, which also holds real code (Route.ts's
-        // findRoute, the action enums) that a blanket ignore would hide.
-        'src/shared/game/GameState.ts',
-        'src/shared/game/StationNode.ts',
-        'src/shared/game/StoreCallbacks.ts',
-        'src/shared/game/SubwayBuilderApi.ts',
-        'src/shared/game/Track.ts',
-        'src/shared/game/globals.ts',
-        // The composition root only wires the real game API together; there is
-        // nothing here that a test could assert that the parts don't already.
-        'src/main.tsx',
-      ],
+      exclude: ['src/manifest.json', 'src/game/**', 'src/main.tsx', 'src/**/*.d.ts'],
       include: ['src/**'],
       provider: 'v8',
       reporter: ['text-summary', 'text'],
@@ -48,8 +28,6 @@ export default defineConfig({
     },
     environment: 'jsdom',
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
-    // The host React has to be on globalThis before any mod module is imported:
-    // infrastructure/ui/react reads it at module-init, and imports hoist.
     setupFiles: ['tests/setup.ts'],
   },
 })

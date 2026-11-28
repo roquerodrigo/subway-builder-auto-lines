@@ -23,7 +23,7 @@ const options = {
   bundle: true,
   format: "iife", // erases top-level import/export → safe to eval as a classic script over CDP
   platform: "browser",
-  target: "es2020",
+  target: "es2022",
   jsx: "transform",
   jsxFactory: "h",
   jsxFragment: "Fragment",
