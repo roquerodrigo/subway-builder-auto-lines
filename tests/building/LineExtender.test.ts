@@ -10,8 +10,9 @@ import { networkSnapshot } from '@/network/NetworkSnapshot'
 import { fakeGame } from '../support/fakeGame'
 import { buildNetwork, point, routeOver } from '../support/network'
 
-function straightGame(options: { commits?: boolean, validates?: boolean } = {}) {
+function straightGame(options: { commits?: boolean, validates?: boolean } = {}, crossovers: readonly string[] = ['d']) {
   const state = buildNetwork({
+    crossovers,
     links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }, { between: ['c', 'd'] }],
     stations: [
       { at: point(0, 0), id: 'a' },
@@ -21,7 +22,7 @@ function straightGame(options: { commits?: boolean, validates?: boolean } = {}) 
     ],
   })
   const route = routeOver(state, ['a#1', 'b#1', 'a#1'])
-  const game = fakeGame({ ...state, routes: [route], trackGroups: [] }, options)
+  const game = fakeGame({ ...state, routes: [route] }, options)
   const provision = vi.fn(() => ({ yardNote: null }))
   const sortLines = vi.fn()
   const dependencies = {
@@ -43,6 +44,14 @@ describe('LineExtender', () => {
     expect(game.appliedSequences).toEqual([['a#1', 'b#1', 'c#1', 'd#1', 'c#2', 'b#2', 'a#1']])
     expect(provision).toHaveBeenCalledWith('route-1')
     expect(sortLines).toHaveBeenCalled()
+  })
+
+  it('refuses without committing when the new terminus has no crossover nearby', async () => {
+    const { dependencies, game, provision, shown } = straightGame({}, [])
+    const outcome = await new LineExtender(dependencies, new DirectRouteCommitter(game)).extend('route-1', shown, {})
+    expect(outcome).toEqual({ kind: 'no-turnaround', stationNames: ['D'] })
+    expect(game.appliedSequences).toEqual([])
+    expect(provision).not.toHaveBeenCalled()
   })
 
   it('refuses while a route or track edit is open', async () => {

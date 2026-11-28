@@ -13,8 +13,6 @@ const sequenceOf = (spec: NetworkSpec, path: readonly string[]): ReturnType<type
 describe('newLineSequence (§7.2)', () => {
   it('N1: lays the middle station in both directions and each terminus once', () => {
     expect(sequenceOf(N1, ['a', 'b', 'c'])).toEqual({
-      firstPlatformId: 'a#1',
-      lastPlatformId: 'c#1',
       platformIds: ['a#1', 'b#1', 'c#1', 'b#2', 'a#1'],
     })
   })

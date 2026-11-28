@@ -12,12 +12,17 @@ import { findOrphanGroups } from '@/newline/OrphanGroups'
 import { fakeGame } from '../support/fakeGame'
 import { buildNetwork, point } from '../support/network'
 
-function groupGame(options: { commits?: boolean, validates?: boolean } = {}, extra: Partial<GameState> = {}) {
+function groupGame(
+  options: { commits?: boolean, validates?: boolean } = {},
+  extra: Partial<GameState> = {},
+  crossovers: readonly string[] = ['a', 'c'],
+) {
   const state = buildNetwork({
+    crossovers,
     links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }],
     stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'b' }, { at: point(2, 0), id: 'c' }],
   })
-  const game = fakeGame({ ...state, trackGroups: [], ...extra }, options)
+  const game = fakeGame({ ...state, ...extra }, options)
   const network = networkSnapshot(game.state())
   const [group] = findOrphanGroups(game.state(), network)
   if (group === undefined) {
@@ -58,6 +63,14 @@ describe('LineCreator', () => {
     const changed = { ...shown, corridor: { forks: [], path: ['a', 'b'] } }
     expect(await new LineCreator(dependencies, new DirectRouteCommitter(game)).create(changed, {}, '#fff'))
       .toEqual({ kind: 'refused', reason: 'network-changed' })
+  })
+
+  it('refuses without generating a route when a terminus has no crossover nearby', async () => {
+    const { dependencies, game, shown } = groupGame({}, {}, ['a'])
+    const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game)).create(shown, {}, '#fff')
+    expect(outcome).toEqual({ kind: 'no-turnaround', stationNames: ['C'] })
+    expect(game.state().routes).toEqual([])
+    expect(game.appliedSequences).toEqual([])
   })
 
   it('deletes the generated route when the commit fails or is ignored', async () => {

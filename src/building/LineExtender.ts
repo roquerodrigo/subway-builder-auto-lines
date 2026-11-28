@@ -10,11 +10,11 @@ import {
   platformObjects,
   snapshotNetwork,
 } from '@/building/BuildContext'
-import { fabricateTerminusCrossover, injectCrossovers } from '@/crossover/TerminusCrossover'
 import { planExtension } from '@/extend/ExtendPlanner'
 import { chainOf } from '@/extend/ExtensionChain'
 import { extensionSequence } from '@/extend/ExtensionSequence'
 import { plansDiffer } from '@/extend/PlanComparison'
+import { noTurnaroundAt } from '@/turnaround/TerminusTurnaround'
 
 const NOT_EXTENDED: ExtendOutcome = { kind: 'not-extended' }
 
@@ -43,12 +43,11 @@ export class LineExtender {
       return { kind: 'nothing-to-add' }
     }
     const sequence = extensionSequence(network, route, current, choices)
+    const noTurnaround = noTurnaroundAt(state, sequence.newTerminusIds)
+    if (noTurnaround !== null) {
+      return noTurnaround
+    }
     const before = distinctPlatformCount(route)
-    injectCrossovers(
-      state,
-      sequence.newTermini.map((terminus) =>
-        fabricateTerminusCrossover(state, network, terminus.terminusId, terminus.neighborId, terminus.platformId)),
-    )
     const platforms = platformObjects(store.state(), sequence.platformIds)
     if (platforms === null || !(await this.committer.commit(routeId, platforms))) {
       return NOT_EXTENDED

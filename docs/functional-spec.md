@@ -64,7 +64,7 @@ defaults and never sees another game's settings (F5.4).
 | **Adjacent stations** | Stations whose platforms reach each other over track without crossing another station's platform (§4.3). |
 | **Corridor** | An ordered run of adjacent stations. |
 | **Fork** | A station with ≥ 2 ways onward that the player must choose between. |
-| **Crossover** | A reversible diagonal track joining two platform tracks of a terminus so trains can turn (§4.11). |
+| **Crossover** | A `scissors-crossover` track group that lets trains change track and turn at a terminus. The player draws it, or the game places it while stations are drawn with **Auto crossovers** on; the mod never draws one (§4.11). |
 | **Cycle** | A line's round trip in seconds: `stComboTimings[last].departureTime`; 0 when the array is missing or empty ("untimed"). |
 | **Headway** | Minutes between trains in a demand period. |
 | **Demand period** | peak = `highDemand`, midday = `mediumDemand`, off-peak = `lowDemand`, night = `veryLowDemand`. |
@@ -251,34 +251,18 @@ root-adjacent → leaf (root excluded). Output order = leaf discovery order.
   `[ids[0]]`.
 - Fewer than 2 ids → `[]`.
 
-### 4.11 Terminus crossover (fabrication rule)
+### 4.11 Terminus turnaround check
 
-`crossover(T, N, k)` → `{ track, group }` or none, for terminus station `T`, its neighbor
-`N` on the line, and `k` = the platform of `T` the line uses there:
-1. None if T or N is unknown, or N's **first** platform is unknown. Reference point =
-   that platform's center.
-2. `other` = among T's platforms other than `k`, the one whose center is nearest `k`'s
-   center (ties: `stNodeIds` order). None when T has no other platform.
-3. For `k` and `other`: their tracks = the platform's `trackIds` found in `store.tracks`;
-   none if either has none. Collect both endpoints of every such track; pick the endpoint
-   **farthest** from the reference point (§4.5). Remember `startElevation` and `trackType`
-   of the platform's first track (the first of its `trackIds` present in `store.tracks`).
-4. None if the two points are identical, or if `trackGraph.get(key(p1))` already has an
-   edge with `coordsString = key(p2)` (already linked; one direction checked).
-5. Track: `{ id: crypto.randomUUID() (fallback "xover-<ms>-<n>"), coords: [p1, p2],
-   type: "scissors-crossover", buildType: "constructed", displayType: "constructed",
-   reversable: true, interactable: false, length: max(1, distance(p1, p2)),
-   startElevation: elev1 ?? 0, endElevation: elev2 ?? 0, trackType: trackType1 ||
-   "heavy-metro", waterIntersectionPercentage: 0, createdAt: Date.now() }`.
-6. Group (owner): `{ id: uuid (fallback "track-group-<ms>-<n>"), trackIds: [track.id],
-   centerLine: [first coord, last coord], trackLanesType: "parallel",
-   trackType: track.trackType, type: "scissors-crossover" }`.
+`turnsBack(T)` for a terminus station `T` of the line about to be built — the rule of the
+game's own "line terminus without crossover" hint (`deriveTerminusCrossoverGaps`):
+1. True when `T` has no `coords` (unknown position; the game decides at commit).
+2. True when `T`'s station group (`trackGroups` entry with `id = T.trackGroupId`) has
+   `trackLanesType: "single"`.
+3. Otherwise true ⇔ some track group with `type: "scissors-crossover"` has a `centerLine`
+   point within **250 m** (great-circle distance) of `T.coords`.
 
-Injection of a batch: drop "none"s; if nothing is left or `setTracks` is missing, do
-nothing; else one `setTracks` with `newTracks = tracks + all diagonals`,
-`newTrackGroups = trackGroups + all groups` (only when the store has a `trackGroups`
-array), `regenStations: false`, `regenRoutesWithTrackIDs: []`. The game creates no signal
-for such a diagonal ⟨V2⟩.
+`stranded(ids)` = the distinct stations among `ids` (unknown ids dropped, order kept) for
+which `turnsBack` is false. The mod never draws track to fix one ⟨D30⟩.
 
 ---
 
@@ -433,6 +417,7 @@ action. Pipeline P1 (§6). Messages:
 | Refused: the player has a route or track edit open ⟨D7⟩ | `Finish or discard your route or track edit first.` | — |
 | The network changed since the plan was shown ⟨D12⟩ | `The network changed — check the plan and try again.` | — |
 | Nothing to add (fork left unresolved, no automatic stations) | `Pick a branch at the fork.` | — |
+| A new terminus cannot turn trains back (F9.1); fork choices kept | `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` | — |
 | Committed and grew | `Line extended` | `Line extended!` |
 | Did not grow | `Could not extend.` | — |
 | Exception | `Error: <message>` (`error.message`, else `String(error)`) | — |
@@ -540,6 +525,7 @@ path has ≥ 2 stations. Pipeline P2 (§6). Status `Creating…` during the run.
 |---|---|
 | Refused (route/track edit open ⟨D7⟩, or the network changed ⟨D12⟩) | the P1 statuses of F2.5 |
 | Created | toast `Line created!`; status cleared; success screen; fork choices and color override cleared |
+| No turnaround at a terminus (F9.1) | status `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.`; choices and color kept |
 | Not created | status `Could not create the line.` |
 | Exception | status `Error: <message>` |
 
@@ -752,12 +738,13 @@ sorts it; lines sharing a color stay grouped.
 
 ### F9 — Integrity and safety
 
-**F9.1 Crossovers.** Before any build, fabricate and inject the terminus crossovers (§4.11)
-at every new terminus. The game never places a crossover while a route is built (its "Auto
-Crossover" setting ships off and only acts while drawing track), and a terminus without a
-turnaround path fails to build. Injected crossovers stay even if the build later fails
-(injection is a no-op where one exists). Every fabricated track MUST be written together
-with its owning group.
+**F9.1 Turnarounds** ⟨D30⟩. The mod never draws track. Before any build, every new
+terminus MUST pass §4.11; when any fails the build is refused — nothing is written and no
+route is generated — with the status `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` (`<stations>` = the station names joined
+as `A`, `A and B`, `A, B and C`; `it` becomes `them` for more than one). A player with
+**Auto crossovers** on gets the crossovers from the game while drawing the stations; one
+with it off places them where they want. A terminus that passes §4.11 but still has no
+path fails at the dry run with the game's own explanation.
 
 **F9.2 Build by explicit sequence** ⟨V1⟩ (§7.2, §7.3) through `applyRouteStNodesChange`: a dry
 run first, then the commit, both with `clampSchedule: true`, then a **read-back** (the
@@ -770,7 +757,7 @@ routes or trains: temp routes now also link yard-parked trains, and the game its
 empty temp routes, temp routes whose parent is gone, and trains whose route is missing.
 `deleteRoute` is used only on the mod's own new route, which has no trains.
 
-**F9.4 Saves.** Every mod-made track is owned by a group (F9.1). 1.8.0 keeps group-less
+**F9.4 Saves.** The mod writes no track (F9.1). 1.8.0 keeps group-less
 tracks that a route still uses and no longer drops routes with missing tracks (it marks
 them disrupted), so the mod installs no save-load hook ⟨D22⟩.
 
@@ -784,8 +771,8 @@ a function `setUserAction` and a `userAction` key; call `setUserAction(value)` �
 discarded. Best effort.
 
 **F9.6 Version tolerance.** Coordinate keys computed as the game does (§4.1); every API
-and store member feature-detected; crossover fabrication independent of the player's
-settings.
+and store member feature-detected; the turnaround check follows the game's own hint rule
+(§4.11).
 
 **F9.7 Concurrent edits** ⟨D7⟩. Extend and Create are refused while the player has a route
 edit (`store.previewRoute` non-null) or a track edit session (`store.trackEditSession`
@@ -849,9 +836,8 @@ Steps run in order; each failure branch is named.
 3. No endpoint has a non-empty chain → result *nothing to add*.
 4. `seq` = the platform ids of the route's fresh `stNodes` with every endpoint's chain
    spliced in (§7.3); remember `before` = its current distinct platform ids.
-5. For each plan endpoint with a non-empty chain, in order: `crossover(last of chain,
-   second-to-last of chain or the endpoint station, the platform `seq` uses at the new
-   terminus)` (§4.11, §7.3). Inject the batch (platform ids survive it).
+5. `stranded(last station of every non-empty chain)` (§4.11) non-empty → result *no
+   turnaround* naming them, stop (F9.1).
 6. Map `seq` to platform objects from the fresh `store.stNodes`;
    `applyRouteStNodesChange(route.id, seq, { clampSchedule: true, dryRun: true })`;
    `success` false → result *did not grow* (the game has shown its reason).
@@ -866,8 +852,8 @@ A throw in 4–9 reaches the UI as `Error: <message>`.
 1. `|path| < 2` → false. Step 1 of P1 (same status); re-scan the group and re-plan: if the
    group is gone or its effective path changed, refresh and stop ⟨D12⟩.
 2. `seq` = the platform ids of the new-line sequence (§7.2).
-3. Inject `crossover(path[0], path[1], o1)` and `crossover(path[last], path[last−1], on)`
-   (`o1`, `on` = first and last outbound platforms of `seq`), in one batch.
+3. `stranded([path[0], path[last]])` (§4.11) non-empty → result *no turnaround* naming
+   them, stop before any route is generated (F9.1).
 4. `route = generateRoute({ customBullet: next bullet (§7.4), customColor: color,
    customShape: "square" })`; missing action or no result → throw `generateRoute is
    unavailable`. Map `seq` to platform objects from the fresh `store.stNodes`.
@@ -939,8 +925,8 @@ On the open cycle `L = stNodes[0 … last−1]`:
 6. Replace `R` with `[in, a1, …, ak, b(k−1), …, b1, out]` and close the cycle again
    (append its first entry).
 The new terminus `ck` appears once; `T` becomes a through-station. With two plan endpoints,
-splice them one after the other, in endpoint order. The platform the line uses at the new
-terminus (for §4.11) is `ak`.
+splice them one after the other, in endpoint order. The new terminus `ck` is the station
+§4.11 checks.
 
 ### 7.4 Next bullet
 
@@ -979,14 +965,14 @@ The first table is today's text. A rebuild uses it with the replacements of §8.
 | Extend fork | `Fork after <station>:` · `— Don't extend —` · `→ <terminus>` |
 | Extend list tag | `New` |
 | Extend button | `Extend` |
-| Extend status | `Applying…` · `Pick a branch at the fork.` · `Line extended` · `Could not extend.` · `Error: <msg>` |
+| Extend status | `Applying…` · `Pick a branch at the fork.` · `Line extended` · `Could not extend.` · `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` · `Error: <msg>` |
 | Extend toast | `Line extended!` |
 | New empty | `No stations without a line.` |
 | New fork | `Continue from <junction> to:` · `— Don't continue —` · `→ <end>` |
 | New preview | `Change color` (title `Change the line color`) · `<N> stations` · `Could not form a line.` |
 | New busy | spinner `Creating line…` · status `Creating…` |
 | New buttons | `Create line` · `Create another line` |
-| New result | `Line created successfully!` · toast `Line created!` · `Could not create the line.` · `Error: <msg>` |
+| New result | `Line created successfully!` · toast `Line created!` · `Could not create the line.` · `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` · `Error: <msg>` |
 | Per line empty | `No lines in this city.` |
 | Per line fields | `Cars per train` · `Peak` · `Midday` · `Off-peak` · `Night` · suffix `min` |
 | Per line notes | `This line runs on its own service — it keeps it when the line is extended.` · `This line follows the save-wide settings.` · `Today it runs <c>-car trains every <p> / <m> / <o> / <n> min — a period is served by whole trains over the round trip, so it lands near the figure asked for.` |
@@ -1014,6 +1000,7 @@ The first table is today's text. A rebuild uses it with the replacements of §8.
 | D15 | `No extension possible for this line.` | removed |
 | D25 | — | `<label> has no yard — assign one in the line panel for its trains to run.` (appended to the status of Create, Extend and both Apply actions) |
 | D2 | — | `Loading this save's settings…` (Settings and Per line, while the save's settings load) |
+| D30 | — | `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` (status, Extend and New line) |
 | D17 | `… A line given its own headways in the Headways tab keeps them.` | `… A line given its own service in the Per line tab keeps it.` |
 
 ## 9. Visual constants
@@ -1171,7 +1158,7 @@ on them; record the outcome in game-internals.md.
 | ID | Confirm | Live result (1.8.0, 2026-11-28) |
 |---|---|---|
 | V1 | `applyRouteStNodesChange` with a sequence from §7.2/§7.3 builds and times the line (no preview, no pause), and trains run end to end including both termini. | Confirmed (new line and extension, no pause, no toast) |
-| V2 | The fabricated single-diagonal crossover (no signal, `type: "scissors-crossover"`, constructed) lets trains turn at a terminus without deadlock, and the game draws no "unjoined crossover" marker for it. | Confirmed (trains reverse at both termini; no marker or stuck toast seen) |
+| V2 | A line whose termini pass §4.11 (crossovers placed by the game) builds and turns trains at both ends; a terminus without a crossover is refused before anything is written. | Confirmed (refused without crossovers, built once added; trains cross on the game's S-curves. The earlier fabricated diagonal turned trains through a hairpin — dropped by D30) |
 | V3 | Store `setMoney` + `buyTrains` + `setMoney` leaves the balance unchanged, in normal and sandbox games. | Confirmed in easy mode (cars 30 → 33 → 44, balance unchanged); sandbox not run |
 | V4 | A schedule written with `setRoutes(…, false)` makes the game spawn trains on its own once unpaused (non-yard save), and fires `onScheduleChange`. | Confirmed (game spawned the period count once unpaused) |
 | V5 | `getGameSessionId()` differs between two new games started from the menu without restarting, is restored on load, and `storage.scoped()` reads/writes work from panel event handlers. | Confirmed (A ↔ B with distinct settings across new game, save and load) |
@@ -1211,6 +1198,7 @@ on them; record the outcome in game-internals.md.
 | D27 | Length and schedule are written with `updateRouteProperty` (a raw write: no schedule-change event, no TPH/usage refresh), and length ignores station platform limits (an over-long train never spawns). | One `setRoutes(…, false)` per route (F4.5); length limited by station `maxCars` (F4.3). |
 | D28 | Pocket stations (`noBoarding`, 1.8.0) are treated as ordinary stations. | Excluded from new-line groups and extension candidates. |
 | D29 | The free car purchase is recorded as a `trainPurchase` expense in the game's finances although the money is restored. | Keep: `buyTrains` is the only action that raises the car stock; no player-facing note. |
+| D30 | Before a build the mod fabricates one straight reversible diagonal between the far ends of two terminus platforms. Trains turn through it as a hairpin a few meters wide, and it overrides a player who keeps Auto crossovers off to place crossovers themselves. | Never draw track: refuse the build and name the termini that fail the game's own crossover rule (§4.11, F9.1). |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,
@@ -1219,8 +1207,7 @@ per (tab entry, selection, refresh), never per render; on the reference city (S�
 ## 14. Out of scope
 
 Not implemented: removing stations from a line, shortening, deleting or merging lines,
-naming lines (`fullName`), drawing track or stations (except the crossover diagonals of
-F9.1), choosing a train type (routes keep the game's default, treated as `heavy-metro`
+naming lines (`fullName`), drawing track or stations (crossovers included, F9.1), choosing a train type (routes keep the game's default, treated as `heavy-metro`
 when absent), assigning yards, editing timetable periods beyond F4.4, multiplayer and
 competitive modes (company-scoped inventories), daily challenges, localization (English
 only), undo.

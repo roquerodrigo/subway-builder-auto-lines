@@ -2,14 +2,8 @@ import type { TrackNetwork } from '@/network/TrackNetwork'
 
 import { backPlatform, nextPlatform } from '@/network/PlatformChoice'
 
-export interface NewTerminus {
-  readonly neighborId: string
-  readonly platformId: string
-  readonly terminusId: string
-}
-
 export interface SpliceResult {
-  readonly newTerminus: NewTerminus | null
+  readonly newTerminusId: null | string
   readonly platformIds: readonly string[]
 }
 
@@ -53,11 +47,7 @@ export function splice(
     : backPlatform(network, terminusId, entering, previousStation)
 
   return {
-    newTerminus: {
-      neighborId: steps.at(-2)?.stationId ?? terminusId,
-      platformId: lastStep.platformId,
-      terminusId: lastStep.stationId,
-    },
+    newTerminusId: lastStep.stationId,
     platformIds: [
       ...run.before,
       entering,
@@ -113,5 +103,5 @@ function terminusRun(
 }
 
 function unchanged(openCycle: readonly string[]): SpliceResult {
-  return { newTerminus: null, platformIds: [...openCycle] }
+  return { newTerminusId: null, platformIds: [...openCycle] }
 }

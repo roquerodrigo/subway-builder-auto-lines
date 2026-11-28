@@ -1,5 +1,4 @@
 import type { ExtendPlan, ForkChoices } from '@/extend/ExtendPlan'
-import type { NewTerminus } from '@/extend/Splice'
 import type { Route } from '@/game/Route'
 import type { TrackNetwork } from '@/network/TrackNetwork'
 
@@ -7,7 +6,7 @@ import { chainOf } from '@/extend/ExtensionChain'
 import { splice } from '@/extend/Splice'
 
 export interface ExtensionSequence {
-  readonly newTermini: readonly NewTerminus[]
+  readonly newTerminusIds: readonly string[]
   readonly platformIds: readonly string[]
 }
 
@@ -18,7 +17,7 @@ export function extensionSequence(
   choices: ForkChoices,
 ): ExtensionSequence {
   let openCycle = openCycleOf(route.stNodes.map((platform) => platform.id))
-  const newTermini: NewTerminus[] = []
+  const newTerminusIds: string[] = []
   for (const endpoint of plan.endpoints) {
     const chain = chainOf(endpoint, choices)
     if (chain.length === 0) {
@@ -26,12 +25,12 @@ export function extensionSequence(
     }
     const spliced = splice(network, openCycle, endpoint.stationId, chain)
     openCycle = spliced.platformIds
-    if (spliced.newTerminus !== null) {
-      newTermini.push(spliced.newTerminus)
+    if (spliced.newTerminusId !== null) {
+      newTerminusIds.push(spliced.newTerminusId)
     }
   }
 
-  return { newTermini, platformIds: closeCycle(openCycle) }
+  return { newTerminusIds, platformIds: closeCycle(openCycle) }
 }
 
 function closeCycle(openCycle: readonly string[]): readonly string[] {

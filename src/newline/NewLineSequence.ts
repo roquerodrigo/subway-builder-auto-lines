@@ -3,8 +3,6 @@ import type { TrackNetwork } from '@/network/TrackNetwork'
 import { backPlatform, nextPlatform, startPlatform } from '@/network/PlatformChoice'
 
 export interface NewLineSequence {
-  readonly firstPlatformId: string
-  readonly lastPlatformId: string
   readonly platformIds: readonly string[]
 }
 
@@ -24,11 +22,7 @@ export function newLineSequence(network: TrackNetwork, path: readonly string[]):
     returning.push(backPlatform(network, stationId, outbound[position] as string, previousStationId))
   }
 
-  return {
-    firstPlatformId,
-    lastPlatformId: outbound.at(-1) as string,
-    platformIds: [...outbound, ...returning, firstPlatformId],
-  }
+  return { platformIds: [...outbound, ...returning, firstPlatformId] }
 }
 
 function outboundPlatforms(network: TrackNetwork, path: readonly string[]): null | string[] {

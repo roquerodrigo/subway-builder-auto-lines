@@ -56,7 +56,8 @@ export function ExtendTab({ autoLines, dispatch, notify, overlay, settingsState,
     try {
       const outcome = await autoLines.extendLine(view.line.id, view.plan, choices)
       status = extendStatus(outcome)
-      keepForkChoices = outcome.kind === 'refused' && outcome.reason === 'network-changed'
+      keepForkChoices = outcome.kind === 'no-turnaround'
+        || (outcome.kind === 'refused' && outcome.reason === 'network-changed')
       if (outcome.kind === 'extended') {
         notify('Line extended!', 'success')
       }

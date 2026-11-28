@@ -21,6 +21,8 @@ export function createStatus(outcome: CreateOutcome): string {
   switch (outcome.kind) {
     case 'created':
       return withYardNotes('', [outcome.yardNote])
+    case 'no-turnaround':
+      return noTurnaroundStatus(outcome.stationNames)
     case 'not-created':
       return 'Could not create the line.'
     case 'refused':
@@ -38,6 +40,8 @@ export function extendStatus(outcome: ExtendOutcome): string {
   switch (outcome.kind) {
     case 'extended':
       return withYardNotes('Line extended', [outcome.yardNote])
+    case 'no-turnaround':
+      return noTurnaroundStatus(outcome.stationNames)
     case 'not-extended':
       return 'Could not extend.'
     case 'nothing-to-add':
@@ -56,6 +60,15 @@ export function lineServiceStatus(outcome: LineServiceOutcome, lineLabel: string
     case 'saved-untimed':
       return 'Saved — it applies once the game has timed this line.'
   }
+}
+
+function noTurnaroundStatus(stationNames: readonly string[]): string {
+  const listed = stationNames.length <= 1
+    ? stationNames.join('')
+    : `${stationNames.slice(0, -1).join(', ')} and ${stationNames.at(-1) ?? ''}`
+  const pronoun = stationNames.length === 1 ? 'it' : 'them'
+
+  return `Trains can't turn back at ${listed}. Add a crossover next to ${pronoun}, or draw ${pronoun} with Auto crossovers on, then try again.`
 }
 
 function refusalStatus(reason: BuildRefusal): string {
