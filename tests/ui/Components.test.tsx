@@ -1,0 +1,129 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import { NumberField } from '@/ui/components/NumberField'
+import { Spinner } from '@/ui/components/Spinner'
+import { StationList } from '@/ui/components/StationList'
+import { Toggle } from '@/ui/components/Toggle'
+import { h } from '@/ui/react'
+
+function numberInput(): HTMLInputElement {
+  return screen.getByRole('spinbutton', { name: 'Cars per train' })
+}
+
+function renderNumberField(value = 10, onChange = vi.fn()): ReturnType<typeof render> & { onChange: typeof onChange } {
+  const view = render(
+    <NumberField disabled={false} label="Cars per train" maximum={15} minimum={1} onChange={onChange} value={value} />,
+  )
+
+  return { ...view, onChange }
+}
+
+describe('NumberField', () => {
+  it('reports every keystroke that parses to an in-range integer', () => {
+    const { onChange } = renderNumberField()
+
+    fireEvent.change(numberInput(), { target: { value: '1' } })
+    fireEvent.change(numberInput(), { target: { value: '15' } })
+    expect(onChange.mock.calls).toEqual([[1], [15]])
+  })
+
+  it.each(['', '  ', '0', '16', '2.5', '-3'])('holds %o without reporting it', (text) => {
+    const { onChange } = renderNumberField()
+
+    fireEvent.change(numberInput(), { target: { value: text } })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('restores the last reported value on blur and follows external changes', () => {
+    const { onChange, rerender } = renderNumberField(10)
+    fireEvent.change(numberInput(), { target: { value: '' } })
+    expect(numberInput().value).toBe('')
+
+    fireEvent.blur(numberInput())
+    expect(numberInput().value).toBe('10')
+
+    rerender(<NumberField disabled={false} label="Cars per train" maximum={15} minimum={1} onChange={onChange} value={7} />)
+    expect(numberInput().value).toBe('7')
+  })
+
+  it('sets the range, step and suffix, and dims when disabled', () => {
+    render(<NumberField disabled label="Peak" maximum={240} minimum={1} onChange={vi.fn()} suffix="min" value={5} />)
+    const input = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Peak' })
+
+    expect([input.min, input.max, input.step, input.disabled]).toEqual(['1', '240', '1', true])
+    screen.getByText('min')
+    expect(input.closest('label')?.className).toContain('opacity-50')
+  })
+})
+
+describe('Toggle', () => {
+  it('is an accessible switch that reports the flipped state', () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<Toggle checked disabled={false} label="Auto trains" onChange={onChange} />)
+    const button = screen.getByRole('switch', { name: 'Auto trains' })
+
+    expect(button.getAttribute('aria-checked')).toBe('true')
+    expect(button.className).toContain('bg-primary')
+    expect((button.firstElementChild as HTMLElement).style.left).toBe('18px')
+    fireEvent.click(button)
+    expect(onChange).toHaveBeenCalledWith(false)
+
+    rerender(<Toggle checked={false} disabled={false} label="Auto trains" onChange={onChange} />)
+    expect(button.getAttribute('aria-checked')).toBe('false')
+    expect(button.className).toContain('bg-primary/20')
+    expect((button.firstElementChild as HTMLElement).style.left).toBe('2px')
+    expect([button.style.width, button.style.height]).toEqual(['36px', '20px'])
+  })
+
+  it('ignores clicks while disabled', () => {
+    const onChange = vi.fn()
+    render(<Toggle checked={false} disabled label="Sort lines by name" onChange={onChange} />)
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Sort lines by name' }))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('StationList', () => {
+  const items = [
+    { isAddition: true, name: 'Far', stationId: 'f' },
+    { isAddition: false, name: 'Old', stationId: 'o' },
+    { isAddition: true, name: 'Near', stationId: 'n' },
+  ]
+
+  it('draws the rail between row centers with existing and added stops', () => {
+    render(<StationList color="#d70000" items={items} variant="extension" />)
+    const rows = screen.getAllByRole('listitem')
+    const rail = (row: HTMLElement): CSSStyleDeclaration =>
+      (row.firstElementChild?.firstElementChild as HTMLElement).style
+    const dots = screen.getAllByTestId('station-dot')
+
+    expect([rail(rows[0]!).top, rail(rows[0]!).bottom]).toEqual(['50%', '0px'])
+    expect([rail(rows[2]!).top, rail(rows[2]!).bottom]).toEqual(['0px', '50%'])
+    expect(dots.map((dot) => dot.style.width)).toEqual(['11px', '8px', '11px'])
+    expect(dots[1]?.style.background).toBe('var(--background, #15171c)')
+    expect(screen.getAllByText('New')).toHaveLength(2)
+    expect(screen.getByText('Old').className).toBe('text-muted-foreground')
+    expect(screen.getByText('Far').className).toBe('font-bold')
+    expect((screen.getByText('Far').parentElement as HTMLElement).style.borderRadius).toBe('4px')
+  })
+
+  it('shows a new line with square rows and no tag', () => {
+    render(<StationList color="#028800" items={[items[0]!, items[2]!]} variant="new-line" />)
+
+    expect(screen.queryByText('New')).toBeNull()
+    expect((screen.getByText('Far').parentElement as HTMLElement).style.borderRadius).toBe('0px')
+  })
+})
+
+describe('Spinner', () => {
+  it('shows a spinning ring above its label', () => {
+    render(<Spinner label="Creating line…" />)
+
+    const ring = screen.getByRole('status').querySelector('span') as HTMLElement
+    expect([ring.style.width, ring.style.height, ring.style.borderTopColor]).toEqual(['48px', '48px', 'transparent'])
+    expect(ring.style.animation).toContain('autolines-spin')
+    screen.getByText('Creating line…')
+  })
+})
