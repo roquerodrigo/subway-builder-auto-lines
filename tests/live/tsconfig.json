@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "react",
+      "node"
+    ]
+  },
+  "include": [
+    "./**/*.ts",
+    "../support/**/*.ts",
+    "../scenarios/**/*.ts"
+  ],
+  "exclude": []
+}
