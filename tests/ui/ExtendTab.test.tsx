@@ -156,6 +156,17 @@ describe('Extend tab', () => {
     expect(notify).not.toHaveBeenCalled()
   })
 
+  it('keeps the choices when a new terminus has no crossover', async () => {
+    const autoLines = cityWithForkedLine()
+    autoLines.extendResult = () => Promise.resolve({ kind: 'no-turnaround', stationNames: ['D'] })
+    renderPanel(autoLines)
+    choose(FORK_PROMPT, 'd')
+    fireEvent.click(actionButton('Extend'))
+
+    await screen.findByText('Trains can\'t turn back at D. Add a crossover next to it, or draw it with Auto crossovers on, then try again.')
+    expect(valueOf(FORK_PROMPT)).toBe('d')
+  })
+
   it('keeps the choices the re-planned network still offers when the network changed', async () => {
     const autoLines = cityWithForkedLine()
     autoLines.extendResult = () => {

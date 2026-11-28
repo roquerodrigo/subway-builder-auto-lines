@@ -4,8 +4,7 @@
 
 A mod for [Subway Builder](https://www.subwaybuilder.com) that automates building
 transit lines: **extend an existing line along its corridor**, or **create a new line
-for stations that have none** — each with proper terminus crossovers and demand-based
-trains, in a few clicks.
+for stations that have none** — each with demand-based trains, in a few clicks.
 
 ## Install
 
@@ -70,9 +69,10 @@ Both ends are planned at once, and a line long enough simply scrolls the list.
 - **Direct route commit.** Lines are written in one step through the game's own route
   commit: the game is not paused, no "unsaved route changes" dialog appears, and the
   schedule is held to the line's trains-per-hour limit.
-- **Turnaround crossovers.** A terminus needs a way for trains to reverse. When one is
-  missing, the mod adds a reversible crossover diagonal there, owned by its own track
-  group so it survives a reload.
+- **Turnaround check.** Trains need a crossover to turn at a terminus. The mod never
+  draws one: if a terminus of the line has no crossover nearby, it names the station and
+  builds nothing, so you can add one where you want it (or draw the stations with the
+  game's **Auto crossovers** on).
 - **Demand-based service.** On create/extend it sets ten-car trains (held to what the
   train type and the stations' platforms allow) and a schedule for
   5 / 15 / 30 / 60-minute headways (peak / midday / off-peak / night), computed from the
@@ -119,7 +119,7 @@ subway-builder-auto-lines/
 │   ├── main.tsx          #   composition root
 │   ├── game/             #   typed 1.8.0 game contracts and the store handle
 │   ├── network/          #   track graph, adjacency, corridors, platform choice
-│   ├── crossover/        #   terminus crossover fabrication
+│   ├── turnaround/       #   terminus turnaround check
 │   ├── extend/           #   extension planning and sequence splicing
 │   ├── newline/          #   orphan groups, corridors, new-line sequences, colors
 │   ├── service/          #   schedules, rolling stock, per-save settings, sorting

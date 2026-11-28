@@ -2,7 +2,7 @@ import type { Coordinate } from '@/game/Coordinate'
 import type { GameState } from '@/game/GameState'
 import type { Route } from '@/game/Route'
 import type { Station, StationNode } from '@/game/Station'
-import type { Track, TrackGraphEdge } from '@/game/Track'
+import type { Track, TrackGraphEdge, TrackGroup } from '@/game/Track'
 import type { TrackNetwork } from '@/network/TrackNetwork'
 
 import { createCoordinateKey } from '@/network/CoordinateKey'
@@ -37,6 +37,7 @@ export interface StationSpec {
 
 const PLATFORM_OFFSET_DEGREES = 0.00002
 const GRID_UNIT_DEGREES = 0.01
+const CROSSOVER_OFFSET_DEGREES = 0.001
 
 export function buildNetwork(spec: NetworkSpec): GameState {
   const keyOf = createCoordinateKey()
@@ -55,6 +56,7 @@ export function buildNetwork(spec: NetworkSpec): GameState {
       stationNodes.push({ center: platforms[side] as Coordinate, id, trackIds: [] })
     })
     stations.push({
+      coords: station.at,
       id: station.id,
       name: station.name ?? station.id.toUpperCase(),
       routeIds: station.routeIds ?? [],
@@ -108,14 +110,29 @@ export function buildNetwork(spec: NetworkSpec): GameState {
       }
     }
   }
-  for (const stationId of spec.crossovers ?? []) {
-    const [first, second] = platformsOf(stationId)
-    if (first !== undefined && second !== undefined) {
-      connect([first, second], false)
+  const trackGroups: TrackGroup[] = (spec.crossovers ?? []).flatMap((stationId) => {
+    const at = spec.stations.find((station) => station.id === stationId)?.at
+    if (at === undefined) {
+      return []
     }
-  }
+    const centerLine: Coordinate[] = [
+      [at[0] + CROSSOVER_OFFSET_DEGREES, at[1]],
+      [at[0] + 2 * CROSSOVER_OFFSET_DEGREES, at[1]],
+    ]
 
-  return { money: 0, ownedTrainCount: 30, routes: [], stations, stNodes: stationNodes, trackGraph: graph, tracks }
+    return [{ centerLine, id: `crossover-${stationId}`, trackIds: [], trackLanesType: 'parallel', type: 'scissors-crossover' }]
+  })
+
+  return {
+    money: 0,
+    ownedTrainCount: 30,
+    routes: [],
+    stations,
+    stNodes: stationNodes,
+    trackGraph: graph,
+    trackGroups,
+    tracks,
+  }
 }
 
 export function networkOf(spec: NetworkSpec): NetworkFixture {

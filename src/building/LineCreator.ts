@@ -4,7 +4,6 @@ import type { RouteCommitter } from '@/building/RouteCommitter'
 import type { BranchChoices, NewLineCorridor } from '@/newline/NewLinePlan'
 
 import { findRoute, hasEditInProgress, platformObjects, snapshotNetwork } from '@/building/BuildContext'
-import { fabricateTerminusCrossover, injectCrossovers } from '@/crossover/TerminusCrossover'
 import { planCorridor } from '@/newline/CorridorPlanner'
 import { effectivePath } from '@/newline/EffectivePath'
 import { newLineSequence } from '@/newline/NewLineSequence'
@@ -12,6 +11,7 @@ import { nextBullet } from '@/newline/NextBullet'
 import { findOrphanGroups } from '@/newline/OrphanGroups'
 import { newLinePathChanged } from '@/newline/PlanChange'
 import { isRealLine } from '@/service/RouteFacts'
+import { noTurnaroundAt } from '@/turnaround/TerminusTurnaround'
 
 const NOT_CREATED: CreateOutcome = { kind: 'not-created' }
 const SQUARE_SHAPE = 'square'
@@ -19,13 +19,6 @@ const SQUARE_SHAPE = 'square'
 export interface ShownNewLine {
   readonly corridor: NewLineCorridor
   readonly groupKey: string
-}
-
-interface PathTermini {
-  readonly beforeLast: string
-  readonly first: string
-  readonly last: string
-  readonly second: string
 }
 
 export class LineCreator {
@@ -48,14 +41,14 @@ export class LineCreator {
     }
     const path = effectivePath(current, choices)
     const sequence = newLineSequence(network, path)
-    const termini = terminiOf(path)
-    if (sequence === null || termini === null) {
+    if (sequence === null) {
       return NOT_CREATED
     }
-    injectCrossovers(state, [
-      fabricateTerminusCrossover(state, network, termini.first, termini.second, sequence.firstPlatformId),
-      fabricateTerminusCrossover(state, network, termini.last, termini.beforeLast, sequence.lastPlatformId),
-    ])
+    const termini = path.filter((_, position) => position === 0 || position === path.length - 1)
+    const noTurnaround = noTurnaroundAt(state, termini)
+    if (noTurnaround !== null) {
+      return noTurnaround
+    }
     const route = store.state().generateRoute?.({
       customBullet: nextBullet((store.state().routes ?? []).filter(isRealLine)),
       customColor: color,
@@ -109,14 +102,4 @@ export class LineCreator {
       (findRoute(state, routeId)?.stNodes ?? []).map((platform) => stationOf.get(platform.id) ?? platform.id),
     ).size
   }
-}
-
-function terminiOf(path: readonly string[]): null | PathTermini {
-  const [first, second] = path
-  const [beforeLast, last] = path.slice(-2)
-  if (first === undefined || second === undefined || beforeLast === undefined || last === undefined) {
-    return null
-  }
-
-  return { beforeLast, first, last, second }
 }

@@ -2,6 +2,7 @@ import type { ExtendPlan, ForkChoices } from '@/extend/ExtendPlan'
 import type { Coordinate } from '@/game/Coordinate'
 import type { BranchChoices, NewLineCorridor, OrphanGroup } from '@/newline/NewLinePlan'
 import type { LineService, ServiceSettings } from '@/service/ServiceSettings'
+import type { NoTurnaround } from '@/turnaround/TerminusTurnaround'
 
 export interface ApplyAllOutcome {
   readonly lineCount: number
@@ -29,11 +30,13 @@ export interface AutoLines {
 export type BuildRefusal = 'edit-in-progress' | 'network-changed'
 
 export type CreateOutcome =
+  | NoTurnaround
   | { readonly kind: 'created', readonly yardNote: null | string }
   | { readonly kind: 'not-created' }
   | { readonly kind: 'refused', readonly reason: BuildRefusal }
 
 export type ExtendOutcome =
+  | NoTurnaround
   | { readonly kind: 'extended', readonly yardNote: null | string }
   | { readonly kind: 'not-extended' }
   | { readonly kind: 'nothing-to-add' }

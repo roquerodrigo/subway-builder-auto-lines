@@ -237,13 +237,18 @@ Confirm commits with `clampSchedule: true`; Discard calls `discardPreviewRoute`.
   `buildType: "blueprint"`), appends them to the window group and retypes it
   `"scissors-crossover"`, adds **two crossover signals** and makes the turnback tails
   reversable. It costs money when `buildBlueprints` builds it.
-- What the pathfinder needs is only a reversable constructed track whose endpoints equal
-  existing track endpoints coordinate-for-coordinate. A mod-fabricated single straight
-  diagonal between the far ends of two platform tracks, owned by its own
-  `scissors-crossover` group and written with `setTracks`, provides that; it has no signal
-  (pending live confirmation of safe operation). The UI's "line terminus without
-  crossover" hint looks for a `scissors-crossover` group whose `centerLine` has a point
-  within 250 m of the station.
+- Turnback tails: `getTurnbackTailRailIds` marks the running rails between a crossover
+  window and the dead end or station beyond it, and `healTurnbackTails` (on every load)
+  sets `reversable` true exactly on station-group tracks and those tails.
+- The UI hint "line terminus without crossover" (`deriveTerminusCrossoverGaps`): for a
+  non-loop route, each terminus station (station of the first and last stNode) whose
+  station group is not `trackLanesType: "single"` needs a `scissors-crossover` group with
+  a `centerLine` point within **250 m** (`lngLatDistanceM`) of `station.coords`.
+  `station.trackGroupId` names the station's group. The mod's turnaround check reuses this
+  rule (spec §4.11).
+- A single straight diagonal between the far ends of two platform tracks also gives the
+  pathfinder a turnaround, but trains take it as a hairpin: two ~90° turns a few meters
+  apart, visibly snapping between platforms. The mod no longer builds it (spec D30).
 - `api.build.placeBlueprintTracks` forces `type: null, reversable: false, interactable:
   true, buildType: "blueprint"`, and `buildBlueprints` builds **every** pending blueprint
   of the player and charges for it — not usable for a reversable diagonal.
@@ -414,8 +419,8 @@ on in the player's settings but `autoCrossovers: false` on every drawn piece:
   and an extension in one step, with no preview, no pause change and no toast; with
   `clampSchedule: true` the commit took on a licensed install.
 - A single fabricated diagonal (`type: "scissors-crossover"`, constructed, own group, no
-  signal) lets trains reverse at both termini: the train cycled through every leg
-  repeatedly at ultrafast speed with no stuck or deadlock toast.
+  signal) let trains reverse at both termini with no stuck or deadlock toast — but through
+  a hairpin at the platform ends, seen when watching a train arrive. Dropped (spec D30).
 - Store `setMoney` + `buyTrains` + `setMoney` raised cars and the cap (30 → 33 → 44) with
   the balance unchanged.
 - A `trainSchedule` written with `setRoutes(…, false)` made the game spawn the period's
@@ -425,8 +430,12 @@ on in the player's settings but `autoCrossovers: false` on every drawn piece:
   restored on load, and `storage.scoped()` reads and writes from panel event handlers
   (`<data dir>/mod-data/auto-lines.json`).
 - After `onGameEnd` the panel button is re-registered for the next game and the next load.
-- Lines and fabricated crossovers survive save and reload undisrupted, every crossover
-  owned by its group.
+- Lines survive save and reload undisrupted.
+- Turnaround check: a straight line drawn with `autoCrossovers: false` is refused by the
+  mod, naming both termini, with nothing written; after `add_crossover` beside each
+  terminus (the game's scissors, ~130 m out on the running group) the same line builds and
+  its trains cross on the S-curve diagonals. Networks drawn with
+  `autoCrossovers: true` get crossovers from the game and pass the whole scenario suite.
 
 ## What changed since 1.6 (invalidates older notes)
 

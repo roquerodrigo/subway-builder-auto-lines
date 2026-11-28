@@ -250,6 +250,16 @@ describe('New line tab', () => {
     screen.getByText(status)
   })
 
+  it.each([
+    [['C'], 'Trains can\'t turn back at C. Add a crossover next to it, or draw it with Auto crossovers on, then try again.'],
+    [['A', 'B', 'C'], 'Trains can\'t turn back at A, B and C. Add a crossover next to them, or draw them with Auto crossovers on, then try again.'],
+  ] as const)('names the termini %o that have no crossover', async (stationNames, status) => {
+    await createWith({ kind: 'no-turnaround', stationNames })
+
+    screen.getByText(status)
+    expect(valueOf(END_PROMPT)).toBe('d')
+  })
+
   it('drops a choice the re-scanned group no longer offers', async () => {
     const autoLines = cityWithOrphans()
     autoLines.createResult = () => {

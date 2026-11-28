@@ -19,7 +19,7 @@ describe('planExtension, spec §12.2', () => {
       routeId: 'route-1',
     })
     expect(extensionSequence(network, route, plan, {})).toEqual({
-      newTermini: [{ neighborId: 'c', platformId: 'd#1', terminusId: 'd' }],
+      newTerminusIds: ['d'],
       platformIds: sequenceOf('a#1 b#1 c#1 d#1 c#2 b#2 a#1'),
     })
   })
@@ -34,9 +34,9 @@ describe('planExtension, spec §12.2', () => {
     const afterFirst = extensionSequence(network, route, { ...plan, endpoints: [first!] }, {})
     expect(afterFirst.platformIds).toEqual(sequenceOf('b#1 a#1 b#2 c#1 b#1'))
     expect(extensionSequence(network, route, plan, {})).toEqual({
-      newTermini: [
-        { neighborId: 'b', platformId: 'a#1', terminusId: 'a' },
-        { neighborId: 'c', platformId: 'd#1', terminusId: 'd' },
+      newTerminusIds: [
+        'a',
+        'd',
       ],
       platformIds: sequenceOf('b#1 a#1 b#2 c#1 d#1 c#2 b#1'),
     })
@@ -55,7 +55,7 @@ describe('planExtension, spec §12.2', () => {
     expect(plan.endpoints).toEqual([])
     expect(plan.hasAction).toBe(false)
     expect(extensionSequence(network, route, plan, {})).toEqual({
-      newTermini: [],
+      newTerminusIds: [],
       platformIds: sequenceOf('a#1 b#1 a#1'),
     })
   })
@@ -89,7 +89,7 @@ describe('planExtension, spec §12.2', () => {
       { stationIds: ['d', 'f'], terminusId: 'f', terminusName: 'F' },
     ])
     expect(extensionSequence(network, route, plan, { c: 'f' })).toEqual({
-      newTermini: [{ neighborId: 'd', platformId: 'f#1', terminusId: 'f' }],
+      newTerminusIds: ['f'],
       platformIds: sequenceOf('a#1 b#1 c#1 d#1 f#1 d#2 c#2 b#2 a#1'),
     })
   })

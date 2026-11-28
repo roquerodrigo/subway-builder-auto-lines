@@ -25,9 +25,9 @@ describe('extensionSequence', () => {
   it('splices a terminus run that wraps around the cycle and keeps a two-entry run\'s exit', () => {
     const { network, plan, route } = planned(straightLine, sequenceOf('b#1 c#1 c#2 b#2 b#1'))
     expect(extensionSequence(network, route, plan, {})).toEqual({
-      newTermini: [
-        { neighborId: 'b', platformId: 'a#2', terminusId: 'a' },
-        { neighborId: 'c', platformId: 'd#1', terminusId: 'd' },
+      newTerminusIds: [
+        'a',
+        'd',
       ],
       platformIds: sequenceOf('b#2 a#2 b#1 c#1 d#1 c#2 b#2'),
     })
@@ -38,7 +38,7 @@ describe('extensionSequence', () => {
     const open = routeOver(state, sequenceOf('a#1 b#1'))
     expect(extensionSequence(network, open, plan, {}).platformIds).toEqual(sequenceOf('a#1 b#1 c#1 d#1 c#2 b#2 a#1'))
     expect(extensionSequence(network, { id: 'empty', stNodes: [] }, plan, {}))
-      .toEqual({ newTermini: [], platformIds: [] })
+      .toEqual({ newTerminusIds: [], platformIds: [] })
   })
 })
 
@@ -47,18 +47,18 @@ describe('splice', () => {
 
   it('leaves the cycle alone when the terminus is not on it or the chain is empty', () => {
     expect(splice(network, sequenceOf('a#1 b#1'), 'd', ['c'])).toEqual({
-      newTerminus: null,
+      newTerminusId: null,
       platformIds: sequenceOf('a#1 b#1'),
     })
     expect(splice(network, sequenceOf('a#1 b#1'), 'b', [])).toEqual({
-      newTerminus: null,
+      newTerminusId: null,
       platformIds: sequenceOf('a#1 b#1'),
     })
   })
 
   it('handles a cycle made only of the terminus', () => {
     expect(splice(network, sequenceOf('b#1 b#2'), 'b', ['c'])).toEqual({
-      newTerminus: { neighborId: 'b', platformId: 'c#1', terminusId: 'c' },
+      newTerminusId: 'c',
       platformIds: sequenceOf('b#1 c#1 b#2'),
     })
   })
