@@ -1092,6 +1092,22 @@ Lines are written as closed platform sequences.
 | N8 | a(0,0), b(1,0), c(0.5,1); links a–b, b–c, c–a | pure cycle: a's neighbors are `[b, c]`, so the first step is c: path `a c b`; label `A ↔ B` |
 | N9 | (effective-path rule alone, on a given corridor) base `b x y c`; fork at b (start) with option `f`; fork at c (end) with option `d f` | choosing both: attach `f` → `f b x y c`, attach `d f` cut before its first repeated station ⟨D18⟩ → `f b x y c d` |
 
+### 12.3a Scenario catalog
+
+`tests/scenarios/ScenarioCatalog.ts` extends the examples above with rings, Y and H forks,
+three-way and nested branches, a tail ending in a loop, fold-backs, detours, pocket and
+single-platform stations, and extensions around a ring and through another line. Every
+scenario's expected corridor, forks, effective path and laid stops is asserted by
+`tests/scenarios/Scenarios.test.ts`, which also writes the drawings and the index in
+[`docs/scenarios/`](scenarios/README.md) as file snapshots: a behavior change fails the suite
+and changes the drawing in the same diff.
+
+`npm run test:live` (`tests/live/`) builds the same scenarios in the running game through the
+agent-control server, drives the panel and compares the line the game ends up with to the
+catalog, accepting only differences that come from the game's internal edge order (travel
+direction, option order, which way a ring opens). Layouts the builder cannot draw in the game
+are listed with the reason and remain covered by the deterministic suite.
+
 ### 12.4 Live acceptance checklist
 
 Run in game 1.8.0 (F11) on a scratch save, reading the store before and after each step.

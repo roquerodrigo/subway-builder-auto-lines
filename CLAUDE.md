@@ -73,5 +73,9 @@ bundle) and `SB_DEBUG_PORT` (CDP port, default `9222`).
 
 - The game **autosaves** — never leave a test save broken. Use a scratch save.
 - Tests (`tests/`, vitest + jsdom) fake every game surface; they never replace a live run.
+  Planning behavior is pinned by the drawn scenario catalog (`tests/scenarios/`, drawings in
+  `docs/scenarios/`): after an intended change run `npx vitest run tests/scenarios -u` and
+  review the diagram diff. `npm run test:live` replays the catalog in the running game (needs
+  `npm run debug`; never runs in CI).
   Run `npm run typecheck` and `npm run lint` before trusting a build — esbuild strips types
   without checking them.
