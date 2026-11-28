@@ -372,15 +372,19 @@ otherwise → `No line can be extended right now.`
   station already listed as an addition is not listed again (identity by station id,
   never by name). A station passed without stopping keeps its place in the base order and
   is shown as an addition ⟨D33⟩.
-- *Rendering* — the game's own route station list (Route Details): one 40 px row per
-  station (`text-xs`), a 20 px gutter and the name beside it (`pt-0.5 font-mta
-  font-bold`). A 4 px rail in the line color runs behind the dots, from the first dot's
-  center to the last one's. Each dot is 12 px, filled with the line color, centered 10 px
-  from the row top; every station but the first and last gets a 6 px `bg-secondary` hole,
-  so the rail never shows through it. Existing stations of an Extend list add
-  `text-muted-foreground` to the name; an addition keeps the full color and is followed by
-  a `New` tag (9 px, line color, 6 px left margin). Line color = route `color`, fallback
-  `#3b82f6`.
+- *Rendering* — the game's own route station list (Route Details), with its markup and
+  classes so it scales the same under the player's UI scale: each row `flex w-full text-xs
+  relative` > `flex gap-2 h-10`; the gutter `flex` holds a `w-5 h-5 flex items-center
+  justify-center aspect-square z-20` box with the dot `aspect-square rounded-full flex
+  items-center justify-center w-3` in the line color, and the rail `absolute bottom-0 h-full
+  w-5 flex flex-col items-center z-0` of `w-1` segments in the line color — first row
+  `[h-full hidden, h-full, h-full]`, middle rows `[h-full, h-full]`, last row `[h-2.5
+  flex-none, h-full hidden]` (hidden = `opacity-0`), none for a single station. Every
+  station but the first and last adds `absolute w-1.5 aspect-square rounded-full
+  bg-secondary` inside its dot. Name: `pt-0.5 font-mta font-bold` inside `flex flex-col
+  h-full justify-start gap-0.5`. Existing stations of an Extend list add
+  `text-muted-foreground`; an addition keeps the full color and is followed by a `New` tag
+  (9 px, line color, 6 px left margin). Line color = route `color`, fallback `#3b82f6`.
 
 **F2.3 Planning** (per line; pure; station level):
 - *Line stations* as in F2.2 (stops and stations passed without stopping).

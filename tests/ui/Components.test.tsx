@@ -94,17 +94,31 @@ describe('StationList', () => {
 
   it('follows the game\'s route list: a rail behind full end dots and ringed middle dots', () => {
     render(<StationList color="#d70000" items={items} variant="extension" />)
-    const rails = screen.getAllByTestId('station-rail')
+    const segments = screen.getAllByTestId('station-rail').map((rail) =>
+      [...rail.children].map((segment) => segment.className))
     const dots = screen.getAllByTestId('station-dot')
 
-    expect(rails.map((rail) => [rail.style.top, rail.style.bottom, rail.style.width]))
-      .toEqual([['10px', '0px', '4px'], ['0px', '0px', '4px'], ['0px', '30px', '4px']])
-    expect(dots.map((dot) => [dot.style.width, dot.style.zIndex])).toEqual([['12px', '1'], ['12px', '1'], ['12px', '1']])
+    expect(segments).toEqual([
+      ['w-1 h-full opacity-0', 'w-1 h-full', 'w-1 h-full'],
+      ['w-1 h-full', 'w-1 h-full'],
+      ['w-1 h-2.5 flex-none', 'w-1 h-full opacity-0'],
+    ])
+    expect(dots.map((dot) => dot.className)).toEqual(Array.from({ length: 3 }, () =>
+      'aspect-square rounded-full flex items-center justify-center w-3'))
+    expect(dots[0]?.style.backgroundColor).toBe('rgb(215, 0, 0)')
     expect(screen.getAllByTestId('station-dot-hole')).toHaveLength(1)
-    expect(dots[1]?.querySelector('[data-testid="station-dot-hole"]')?.className).toBe('bg-secondary')
+    expect(dots[1]?.querySelector('[data-testid="station-dot-hole"]')?.className)
+      .toBe('absolute w-1.5 aspect-square rounded-full bg-secondary')
     expect(screen.getAllByText('New')).toHaveLength(2)
     expect(screen.getByText('Old').className).toBe('pt-0.5 font-mta font-bold text-muted-foreground')
     expect(screen.getByText('Far').className).toBe('pt-0.5 font-mta font-bold')
+  })
+
+  it('draws no rail for a single station', () => {
+    render(<StationList color="#d70000" items={[items[1]!]} variant="extension" />)
+
+    expect(screen.getByTestId('station-rail').children).toHaveLength(0)
+    expect(screen.queryByTestId('station-dot-hole')).toBeNull()
   })
 
   it('shows a new line in full, with no tag', () => {

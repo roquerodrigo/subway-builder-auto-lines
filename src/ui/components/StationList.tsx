@@ -10,12 +10,10 @@ export interface StationListProps {
 
 export type StationListVariant = 'extension' | 'new-line'
 
-const ROW_HEIGHT = 40
-const GUTTER_WIDTH = 20
-const RAIL_WIDTH = 4
-const DOT_SIZE = 12
-const DOT_HOLE_SIZE = 6
-const DOT_CENTER = GUTTER_WIDTH / 2
+interface RailSegment {
+  readonly className: string
+  readonly visible: boolean
+}
 
 interface StationRowProps {
   readonly color: string
@@ -27,7 +25,7 @@ interface StationRowProps {
 
 export function StationList({ color, items, variant }: StationListProps): JSX.Element {
   return (
-    <ul aria-label="Stations" className="text-xs" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+    <ul aria-label="Stations" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
       {items.map((item, index) => (
         <StationRow
           color={color}
@@ -42,58 +40,60 @@ export function StationList({ color, items, variant }: StationListProps): JSX.El
   )
 }
 
+function railSegments(isFirst: boolean, isLast: boolean): readonly RailSegment[] {
+  if (isFirst && isLast) {
+    return []
+  }
+  if (isFirst) {
+    return [
+      { className: 'w-1 h-full', visible: false },
+      { className: 'w-1 h-full', visible: true },
+      { className: 'w-1 h-full', visible: true },
+    ]
+  }
+  if (isLast) {
+    return [{ className: 'w-1 h-2.5 flex-none', visible: true }, { className: 'w-1 h-full', visible: false }]
+  }
+
+  return [{ className: 'w-1 h-full', visible: true }, { className: 'w-1 h-full', visible: true }]
+}
+
 function StationRow({ color, isFirst, isLast, item, variant }: StationRowProps): JSX.Element {
   const isTerminus = isFirst || isLast
+  const muted = variant === 'extension' && !item.isAddition
 
   return (
-    <li style={{ display: 'flex', gap: 8, height: ROW_HEIGHT, position: 'relative' }}>
-      <div style={{ flex: `0 0 ${GUTTER_WIDTH}px`, position: 'relative' }}>
-        <div
-          data-testid="station-rail"
-          style={{
-            background: color,
-            bottom: isLast ? ROW_HEIGHT - DOT_CENTER : 0,
-            left: (GUTTER_WIDTH - RAIL_WIDTH) / 2,
-            position: 'absolute',
-            top: isFirst ? DOT_CENTER : 0,
-            width: RAIL_WIDTH,
-          }}
-        />
-        <div
-          data-testid="station-dot"
-          style={{
-            alignItems: 'center',
-            background: color,
-            borderRadius: '50%',
-            display: 'flex',
-            height: DOT_SIZE,
-            justifyContent: 'center',
-            left: (GUTTER_WIDTH - DOT_SIZE) / 2,
-            position: 'absolute',
-            top: DOT_CENTER - DOT_SIZE / 2,
-            width: DOT_SIZE,
-            zIndex: 1,
-          }}
-        >
-          {isTerminus
-            ? null
-            : (
-                <div
-                  className="bg-secondary"
-                  data-testid="station-dot-hole"
-                  style={{ borderRadius: '50%', height: DOT_HOLE_SIZE, width: DOT_HOLE_SIZE }}
-                />
-              )}
+    <li className="flex w-full text-xs relative">
+      <div className="flex gap-2 h-10">
+        <div className="flex">
+          <div className="w-5 h-5 flex items-center justify-center aspect-square z-20">
+            <div
+              className="aspect-square rounded-full flex items-center justify-center w-3"
+              data-testid="station-dot"
+              style={{ backgroundColor: color }}
+            >
+              {isTerminus ? null : <div className="absolute w-1.5 aspect-square rounded-full bg-secondary" data-testid="station-dot-hole" />}
+            </div>
+          </div>
+          <div className="absolute bottom-0 h-full w-5 flex flex-col items-center z-0" data-testid="station-rail">
+            {railSegments(isFirst, isLast).map((segment, position) => (
+              <div
+                className={segment.visible ? segment.className : `${segment.className} opacity-0`}
+                key={position}
+                style={{ backgroundColor: color }}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col h-full justify-start gap-0.5">
+          <p className={muted ? 'pt-0.5 font-mta font-bold text-muted-foreground' : 'pt-0.5 font-mta font-bold'}>
+            {item.name}
+            {item.isAddition && variant === 'extension'
+              ? <span style={{ color, fontSize: 9, marginLeft: 6 }}>New</span>
+              : null}
+          </p>
         </div>
       </div>
-      <p className={`pt-0.5 font-mta font-bold${item.isAddition || variant === 'new-line' ? '' : ' text-muted-foreground'}`} style={{ margin: 0 }}>
-        {item.name}
-        {item.isAddition && variant === 'extension'
-          ? (
-              <span style={{ color, fontSize: 9, marginLeft: 6 }}>New</span>
-            )
-          : null}
-      </p>
     </li>
   )
 }
