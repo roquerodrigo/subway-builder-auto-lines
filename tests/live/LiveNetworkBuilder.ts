@@ -20,6 +20,7 @@ const JUNCTION_OFFSET_DEGREES = 0.0025
 const CASCADE_TURN_RADIANS = Math.PI / 7
 const CURVE_SAMPLES = 8
 const CURVE_REACH = 1 / 3
+const CROSSOVER_OFFSET_DEGREES = 0.0012
 
 const add = (first: Vector, second: Vector): Vector => [first[0] + second[0], first[1] + second[1]]
 const subtract = (first: Vector, second: Vector): Vector => [first[0] - second[0], first[1] - second[1]]
@@ -45,7 +46,14 @@ export class LiveNetworkBuilder {
     private readonly scenario: Scenario,
     private readonly origin: Vector,
     private readonly prefix: string,
+    private readonly autoCrossovers = true,
   ) {}
+
+  async addCrossoverBeside(stationId: string, neighborId: string): Promise<void> {
+    const end = this.endToward(stationId, neighborId)
+    await this.control.call('add_crossover', { coords: rounded(add(end.point, scale(end.tangent, CROSSOVER_OFFSET_DEGREES))) })
+    await this.control.call('build_blueprints')
+  }
 
   async build(stationIds: ReadonlySet<string>, links: readonly LinkSpec[]): Promise<void> {
     for (const spec of this.scenario.stations.filter((candidate) => stationIds.has(candidate.id))) {
@@ -55,6 +63,7 @@ export class LiveNetworkBuilder {
       const center = this.center(spec.id)
       const halfAxis = scale(this.axis(spec.id), HALF_PLATFORM_DEGREES)
       const result = await this.control.call<PlacedStation>('place_station', {
+        autoCrossovers: this.autoCrossovers,
         end: rounded(add(center, halfAxis)),
         forceStraight: true,
         name: this.nameOf(spec.id),
@@ -149,7 +158,7 @@ export class LiveNetworkBuilder {
 
   private async draw(points: readonly Vector[]): Promise<void> {
     try {
-      await this.control.call('draw_track', { points: points.map(rounded) })
+      await this.control.call('draw_track', { autoCrossovers: this.autoCrossovers, points: points.map(rounded) })
     } catch (error) {
       const relative = points.map((point) => rounded(scale(subtract(point, this.origin), 100)))
       throw new Error(`${String(error)} — points in grid units: ${JSON.stringify(relative)}`)
