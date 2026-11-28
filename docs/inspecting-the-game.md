@@ -73,7 +73,8 @@ their ends → `build_blueprints` → open the mod panel and click through it wi
 label with a tab, so pick the last match for the action button) → read the store or the
 tools → `set_paused false` / `set_speed ultrafast` and sample `get_trains` to watch trains
 cover every leg → `get_recent_toasts` for silent failures → `save_game` / `load_game`.
-The first agent call disables achievements for the session. `SB_TEST_UNOBTRUSIVE=1`
+`npm run test:live` automates exactly this for the whole scenario catalog
+(`tests/live/`). The first agent call disables achievements for the session. `SB_TEST_UNOBTRUSIVE=1`
 keeps the window from stealing focus.
 
 ## 1. Launch the game with a debugging port

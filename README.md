@@ -109,6 +109,7 @@ npm test               # vitest run
 npm run test:coverage  # vitest + coverage (90% floor)
 npm run typecheck      # tsc --noEmit (strict)
 npm run lint           # eslint .
+npm run test:live      # replay the scenario catalog in the running game (after npm run debug)
 ```
 
 ```
@@ -129,6 +130,7 @@ subway-builder-auto-lines/
 ├── tests/                # vitest + jsdom, mirrors src/ (90% coverage floor)
 ├── docs/
 │   ├── functional-spec.md      # what the mod does, in full
+│   ├── scenarios/              # drawn planning scenarios, asserted by the tests
 │   ├── game-internals.md       # the 1.8.0 game internals the mod relies on
 │   └── inspecting-the-game.md  # reading the game bundle and driving the live game
 └── package.json
