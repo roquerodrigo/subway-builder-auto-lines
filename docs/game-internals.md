@@ -1,377 +1,414 @@
-# Subway Builder — game internals (reverse-engineered)
+# Subway Builder — game internals (reverse-engineered, 1.8.0)
 
-Everything this mod relies on that is **not** in the public modding API. All of it
-was discovered by inspecting the running renderer over CDP (see
-[`inspecting-the-game.md`](inspecting-the-game.md)) and reading the obfuscated
-bundle. Treat it as version-specific (first found on app 1.3.0 / API v1.0.0, re-verified
-on 1.4.2, 1.4.10 and 1.6.0 where a section says so); verify
-with live probes before trusting it in a new version.
+Everything Auto Lines relies on that the public modding API does not cover, as of
+**game 1.8.0** (2026-11-19). It was read statically from the shipped renderer bundle
+(`app.asar` → `dist/renderer/public/main-*.js`, `GameMain-*.js`, `manualTrainOps-*.js`,
+`sim-*.js`); see [`inspecting-the-game.md`](inspecting-the-game.md) for the method. Names
+below are the bundle's own identifiers (functions and store actions keep readable names;
+property strings sit behind an obfuscated string table). Points not yet confirmed in the
+running game are listed in functional-spec §12.5; record each live confirmation here.
+
+The section "What changed since 1.6" at the end lists what invalidates older notes.
 
 ---
 
 ## 1. The internal store
 
-`window.__subwayBuilder_storeCallbacks__.getState()` — a zustand-style store. The
-**single most important handle** in this mod. The app invokes its action functions
-through this same object, so wrapping/calling them intercepts/drives the game.
+`window.__subwayBuilder_storeCallbacks__` exposes exactly `{ getState, setMoney,
+setTicketCost }`. `getState()` returns the live **zustand** store state (plain, no
+middleware, not frozen). Every `set` copies the previous state (`Object.assign({}, prev,
+next)`), so a property assigned onto the state object survives later sets; the game reads
+actions through hooks/selectors, so a replaced action is only seen by code that reads it
+after the replacement (see §9 for `loadSave`).
 
-Other globals: `window.__uiState__` (only `{selectedTrackType}`), `window.electronAPI`
-(`loadDataFile, getDataServerPort, buildBlueprints, findRoutePathOrder, submitDailyChallenge`).
+State used by the mod: `stations, stNodes, routes, tracks, trackGroups, trackGraph,
+signals, trains, ownedTrainCount, ownedCarsByType, money, timeConfig, previewRoute,
+pendingStNodeChanges, trackEditSession, yardsEnabled, yards, gameSessionId,
+currentSaveInfo, cityCode`.
 
-### State (read)
-`stations, stationsMap, stNodes, routes, tracks, trackGroups, trackGraph, signals,
-intersections, trains, ownedTrainCount, ownedCarsByType, timeConfig, demandData,
-previewRoute, pendingStNodeChanges, money, gameMode, cityCode, …`
+Actions used or relevant: `generateRoute, setRoutes, deleteRoute, updateRouteProperty,
+applyRouteStNodesChange, setPreviewRoute, discardPreviewRoute, setManualRouteOrdering,
+clearPendingStNodeChanges, changePreviewRoute, batchPreviewRouteUpdates,
+confirmRouteChange, setTracks, buyTrains, setMoney, setOwnedTrainCount,
+spawnTrainAtStation, generateTrain, setTrains, loadSave, generateSave`.
 
-### Actions (call)
-`setStations, setStNodes, setRoutes, setTracks, setTrains, setSignals,
-generateRoute, generateTrain, spawnTrainAtStation, buyTrains, setOwnedTrainCount,
-resetTrains, setPreviewRoute, setManualRouteOrdering, changePreviewRoute,
-batchPreviewRouteUpdates, confirmRouteChange, clearPendingStNodeChanges,
-updateRouteProperty, deleteRoute, calculatePaths, simulateCommutes,
-recalculateAllRouteGeojsons, togglePause, setMoney, setOwnedTrainCount, loadSave, …`
-
-`loadSave(save)` is the save loader, invoked by the game through this same object
-(`getState().loadSave`), so assigning a wrapper there intercepts every load; the
-save's lists live under `save.data.tracks` / `save.data.trackGroups`. `setMoney(n)`
-sets the balance.
+"Sim host": with it active, some train operations are forwarded to a worker
+(`sendSimHostOp`) and return before they take effect; mod reads of sim-driven state can
+lag one frame. Route, track and settings writes stay on the main store.
 
 ---
 
-## 2. Stations & stNodes (the two-platform model)
+## 2. Stations and platforms
 
-- **A station has TWO `stNodes`** = its two platforms / faixas (directions).
-  `station.stNodeIds = [a, b]`.
-- `stNode = { id, center:[lng,lat], trackIds:["<uuid>@@1","<uuid>@@2"], buildType }`.
-- `station = { id, name, coords, trackIds, trackGroupId, buildType, stNodeIds,
-  routeIds, stationType, createdAt, maxCars, nearbyStations }`.
-- **Orphan station** = `routeIds` empty → not served by any line.
-- `state.stNodes` is the master pool; you can only add an stNode id to a route if
-  it exists there.
+- **Any number of platforms.** Stations are drawn with 1, 2, 4 or any number of lanes
+  (`trackLanesType` `single | parallel | quad`, or a free-form `stationLayout`). A platform
+  (stNode) exists wherever exactly two station tracks meet; a station's `stNodeIds` are its
+  non-yard platforms. Single-track station: 1. Quad: the outer lanes. Pocket ("Turnaround")
+  stations have no boarding platforms: every lane becomes a stNode, the station carries
+  `noBoarding: true`. Lanes switched to yard berths are excluded.
+- `stNode = { id, center:[lng,lat], trackIds:[a,b], buildType, isYard? }`. `trackIds` are
+  the two station tracks meeting at the center (usually `X@@1`/`X@@2` from a midpoint split,
+  in `tracks` order — no direction meaning).
+- `station = { id (= trackGroupId), companyId, name, coords, trackIds, trackGroupId,
+  buildType, stNodeIds, routeIds, stationType, createdAt, noBoarding?, maxCars? }`;
+  `nearbyStations` is added by `setStations`. `stNodeIds` order follows the station tracks'
+  order in `state.tracks`.
+- Platform track `type` is `"station"` for stations with ≤ 2 lanes and `"express-station"`
+  for wider ones; lanes without a platform are `type: null` even inside the station group.
+- `station.maxCars` limits train length on routes calling there (the route panel caps cars
+  at the smallest one).
+- `station.routeIds` is rebuilt by every `setRoutes` (`updateStationRoutes`).
 
 ---
 
 ## 3. Connectivity — `trackGraph`
 
-- `state.trackGraph` is a **`Map<coordKey, edge[]>`**.
-- **The coordKey format has taken three shapes across versions (two changes):**
-  - `"S" + lng + lat` — game 1.0 (e.g. `"S-46.631768-23.482519"`)
-  - `lng + "-" + lat` — game 1.4.2 (`"S"` prefix dropped)
-  - `"S" + lng + lat` — game **1.4.10** (reverted to the 1.0 format)
-
-  Build it from `stNode.center`. Matching the game's format exactly is mandatory
-  or every adjacency lookup silently returns empty. Because the format is
-  unstable, the mod **detects it at runtime**
-  by probing candidate formats against live `trackGraph.has(...)`, rather than
-  hardcoding one.
-- `edge = { trackId, trackLength, coordsString /* neighbor coordKey */, trackIsReversed }`.
-- The graph is built from **tracks**; a track yields a reverse edge **only if
-  `track.reversable`**.
-- **Station adjacency**: BFS from a node's `coordKey` through the graph, treating a
-  vertex as a station node iff some `stNode.center` maps to it; stop at the first
-  station node on each branch. Edges are followed in their stored direction.
+- `Map<key, edge[]>` built by `buildTrackGraph({ tracks, allowedBuildTypes:
+  ["constructed"], excludeYardTracks: true })` inside `setTracks`: only **constructed,
+  non-yard** tracks are in it (blueprints never).
+- **Key** (`strCoords`): `[lng, lat]` rounded to `RULES.COORD_PRECISION` decimals (default
+  6, moddable; existing geometry is not re-rounded when it changes), then
+  `(lat < 0 ? "S" : "") + lng + "-" + |lat|`. The "S"+lng+lat and lng+"-"+lat forms seen
+  in older versions are the southern and northern hemispheres of this one rule.
+  `stNode.center` comes from `unStrCoords(key)`, so keys built from centers always match.
+- `edge = { trackId, trackLength, coordsString, trackIsReversed, departBearing,
+  arriveBearing, trackIsCrossover, trackIsYard, trackTypeId }`. A track yields the reverse
+  edge only if `track.reversable`.
+- Route pathfinding is bearing-aware: a turn over 120° is a "direction flip" (allowed with a
+  +50 penalty), crossover edges cost +2, and stepping straight back onto the key just left
+  is skipped — a train still cannot reverse at a plain dead end. A straight diagonal
+  between two parallel platform ends makes two ~90° turns, not a flip.
+- On save load `healTurnbackTails` rewrites `reversable` on every `type: null` track
+  (true only inside a station group or on a turnback tail past a scissors crossover), so
+  running-track directions — and the graph — can change after a reload.
 
 ---
 
-## 4. Tracks & trackGroups
+## 4. Tracks and track groups
 
-- `track = { id, coords:[[lng,lat]…], buildType, displayType, type, reversable,
-  interactable, length, startElevation, endElevation, trackType, createdAt,
-  curveType?, waterIntersectionPercentage }`.
-- Running/platform tracks have ids `"<uuid>@@1"` / `"@@2"` (two directional halves);
-  `type:"station"` for platforms, `null` for plain running track.
-- `trackGroup = { id, trackIds, trackLanesType, centerLine, type, trackType }`;
-  `type ∈ { "station", "scissors-crossover", null }`.
-- **A group owns its tracks, and 1.6.0 enforces it on load.** `loadSave` runs
-  `removeOrphanTracks(tracks, trackGroups)` first: every track no group lists is
-  deleted (`Removing N orphan track(s) with no track group`), and
-  `validateRoutesAndTrains` then **drops each route that ran over one**, plus its
-  trains (`Found routes with missing tracks during save load` /
-  `Dropped N train(s) with no valid route`). A track written straight into
-  `state.tracks` therefore survives only until the city is reopened — and takes the
-  line with it. Write the group alongside it (§7).
+- `track = { id, coords, buildType: "constructed" | "blueprint" | "preview", displayType,
+  type: null | "station" | "express-station" | "yard" | "scissors-crossover", reversable,
+  interactable, length (m), startElevation, endElevation, trackType, createdAt,
+  curveType?, curveGeometry?, cantEnabled?, waterIntersectionPercentage?,
+  platformScreenDoors?, yardBerth?, companyId? }`.
+- `trackGroup = { id, trackIds, trackLanesType: "single" | "parallel" | "quad",
+  centerLine, type: null | "station" | "scissors-crossover" | "yard", trackType, lanes?,
+  stationLayout?, platformLayout?, platformWidths?, yardRole?, companyId? }`.
+- `setTracks({ newTracks, newTrackGroups?, signalsUpdate?, regenRoutesWithTrackIDs = [] |
+  "diff" | "every", regenStations = false, skipHistory = false, prevStationsOverride })`:
+  omitted `newTrackGroups` keeps the current groups. It always re-derives stNodes
+  (`getStNodes`, reusing ids by coordinate — so platform ids survive regardless of
+  `regenStations`), signals, the graph, speeds, intersections, grade crossings, costs and
+  geojson, re-links stale stNode references and re-paths disrupted routes.
+  `regenStations` only controls stations, yards and platform geojson. Existing crossover
+  signals are kept while their tracks exist; **no signal is derived for a new diagonal**.
 
 ---
 
 ## 5. Routes
 
-`route = { id, bullet, stNodes, stCombos, stComboTimings, tempParentId, color,
-textColor, idealTrainCount, shape, trainType, carsPerTrain, createdAt, trainSchedule }`.
+```
+route = { id, companyId, bullet, fullName?, color, textColor, bordered?, font?,
+          textSize?: "default" | "small", catStyle?, shape, stNodes, stCombos,
+          stComboTimings, waypoints?, terminusPlatformAlternates?, disruption?,
+          idealTrainCount, trainType, carsPerTrain, trainSchedule?, timetableSchedule?,
+          yardId?, yardAssignments?: [{ yardId, share }], createdAt,
+          tempParentId?, yardDeadhead?, parkSlot? }
+```
 
-- **Closed loop**: `stNodes[0].id === stNodes[last].id`. `confirmRouteChange`
-  hard-requires it. The sequence lists the out-and-back, so intermediate stations
-  appear **twice** and the apex terminus **once**. Count each station's entries over
-  `stNodes[0 … last-1]` (the closing duplicate excluded). Clean distributions are
-  `{1:1, 2:N}` (one single apex) or `{1:2, 2:N}` (two single termini — what every
-  line this mod builds or extends should show). A station
-  appearing **3×** is corruption (the path solver closed the loop two ways — e.g.
-  reused a cycle edge or doubled a terminus).
-- `stCombo = { startStNodeId, endStNodeId, path:[{trackId, reversed, length, signals}], distance }`.
-- `stComboTimings`: per-node timing; **`stComboTimings[last].departureTime` = full
-  round-trip (cycle) seconds**.
-- `bullet` is auto-assigned **letters** by `generateRoute` (it **ignores
-  `customBullet`**). To force a value, replace the route via `setRoutes`:
-  `setRoutes(routes.map(r => r.id===id ? {...r, bullet} : r), false)`.
-- `fullName` is the name the game's own list shows for the line, falling back to
-  `bullet + " Train"` (`FullNameRouteLabel`). Lines drawn by hand carry one; a line
-  the mod builds has only its bullet.
-- `idealTrainCount` is legacy/hint (default 0); the live train target is computed
-  from `trainSchedule` (§8).
-- Preview/temp routes have `tempParentId != null`.
-- **The game's line list is just the routes array.** `RouteListPanelContent` renders
-  `buildColorGroups(routes)`: lines are bucketed by `color` in **first-appearance**
-  order, and follow the array within each bucket. Its drag-and-drop reorders by
-  writing the array back with `setRoutes(reordered, false)` — which is all it takes
-  to sort the panel (`SortLinesUseCase`). Lines sharing a colour stay in one bucket,
-  so the visible order is strictly by name only when the colours are distinct.
-
-### Building / editing a route (the route builders are module-private)
-1. `generateRoute({})` → adds an **empty** route to `state.routes` (auto letter bullet).
-2. `setPreviewRoute({...route})` → enter edit mode (pauses the game).
-3. `setManualRouteOrdering(false)` → order via `electronAPI.findRoutePathOrder`.
-4. `changePreviewRoute({ stNodeId, action:"add"|"remove" })` → queues to
-   `pendingStNodeChanges`. Only ids present in `state.stNodes` are honoured.
-5. `await batchPreviewRouteUpdates()` → **async**. Orders the nodes, builds
-   `stCombos` (module-private `generateStCombo` → `getPathBetweenStNodes` BFS), and
-   `stComboTimings` (`estimateRouteTimes` simulates a train).
-6. `confirmRouteChange()` → commits (remaps trains, invalidates pop movements).
-   Has a license gate that silently no-ops when unlicensed — **this install is
-   licensed** (commits work). Check the route actually changed.
-
-**Gotchas**
-- `batchPreviewRouteUpdates` throws **"No valid path found between station tracks"**
-  if any consecutive pair (incl. the terminus turnaround) can't be pathed — usually
-  a **missing crossover** (§7).
-- An **empty route bootstraps only incrementally**: add nodes one-at-a-time and keep
-  each if the preview grew. An all-at-once dump of many nodes makes
-  `findRoutePathOrder` fail.
-- `setRoutes(routes, full)`: `full=true` rebuilds route geojsons + station↔route
-  mapping; `false` = cheap write.
+- **Closed loop**: `stNodes[0].id === stNodes[last].id`. Count station multiplicity over
+  `stNodes[0 … last-1]`: intermediate stations twice, termini once. `stCombos` has
+  `stNodes.length − 1` legs `{ startStNodeId, endStNodeId, path:[…], distance }`.
+- **Cycle** = `stComboTimings[last].departureTime` (`getRouteCycleTimeSeconds`; 0 when
+  untimed). Timings are produced only by `estimateRouteTimes` inside `updateRoute` (stop or
+  track edits) and reused when paths and speeds are unchanged — changing `carsPerTrain`
+  does not re-time a route.
+- **Shape** values in the editor: `circle | rounded-square | square | diamond | triangle`
+  (the renderer also knows `rounded, notch, hexagon, octagon`). Shown name:
+  `fullName || bullet + " " + t("entities.train")`.
+- `generateRoute({ customBullet, customFullName, customColor, customShape, trainType,
+  customTextColor, customBordered, customFont, customTextSize, yardId, customCatStyle,
+  companyId })`: `customBullet` is honored **only when `customColor` is given**; otherwise
+  the bullet is a random unused character of A–Z and 1–9 (throws "No available bullets for
+  routes" when all 35 are used). Color: random unused `ROUTE_COLORS` entry; shape defaults
+  to `"circle"`; `trainType` `"heavy-metro"`; `carsPerTrain = stats.defaultCars ??
+  stats.minCars`; no `trainSchedule`/`timetableSchedule` (so no automatic service);
+  `idealTrainCount: 0`. Ends with `setRoutes([...routes, r], true)` and `onRouteCreated`.
+- `setRoutes(routes, regen = true)`: always runs `updateStationRoutes`, track usage, fare
+  groups and `onScheduleChange` (when `trainSchedule`, `timetableSchedule` or
+  `idealTrainCount` changed); drops temp routes whose parent is gone, with their trains
+  (`[setRoutes] Dropping N orphaned temp route(s)…`); `regen` only gates
+  `recalculateAllRouteGeojsons`.
+- `updateRouteProperty(id, key, value)`: a raw `{...route, [key]: value}` write — no
+  timings, no `setRoutes`, no hooks, no checks. The game's own UI writes schedules and car
+  counts through `setRoutes(updatedRoutes, false)` (`dispatchRouteEdits`), with its checks
+  (TPH, cars, station `maxCars`, yard berths) done beforehand in the UI.
+- `deleteRoute(id)`: removes the route and its temp children (and the children's trains),
+  strips `routeIds`. It does **not** delete the route's own trains (the UI forbids deleting a
+  route with trains; the public `api.build.deleteRoute` deletes them first).
+- **Temp routes** (`tempParentId`): *redirect* (`"<bullet> (temp)"`, made at commit when a
+  train can't be re-anchored on the edited route) and *yard deadhead* put-in/pull-out
+  (`yardDeadhead`, `"<bullet> (yard)"`, `parkSlot`; yard-parked trains hang off these). The
+  game cleans up by itself: each tick `removeEmptyTempRoutes`, `setRoutes` drops orphaned
+  temp routes, and the tick removes trains whose route is missing ("Route not found for
+  train … — removing orphaned train"). **A mod must not strip temp routes.**
+- **Line list order**: `buildColorGroups(routes)` — buckets by color in first-appearance
+  order, array order inside a bucket. Drag-and-drop writes `setRoutes(newRoutes, false)`.
 
 ---
 
-## 6. ⚠️ Deleting routes & trains (pitfall)
+## 6. Editing a route
 
-- **Do NOT delete routes with `setRoutes(filteredList, …)`** — it drops the route
-  objects but **leaves their trains orphaned**, causing per-tick
-  `[GameLoop] Tick error: Route not found for train …`.
-- Use **`deleteRoute(id)`** (removes the route *and* its trains) or **`resetTrains()`**
-  (clears all trains). To purge only orphans:
-  `setTrains(trains.filter(t => routeIdSet.has(t.routeId)))`.
-- **Removing a station from a line spawns a temp route + reparents the train.**
-  When the player (or the preview `action:"remove"` flow) drops a stop, the game
-  leaves a `tempParentId`-tagged fragment route **and moves the line's train onto
-  that temp route**. So `stripTempRoutes` (which drops `tempParentId` routes) then
-  orphans that train → `Route not found`. Always **`purgeOrphanTrains()` right
-  after dropping routes** (this mod does so inside `stripTempRoutes` and on panel
-  entry). The game auto-respawns to the schedule, so a purged train is replaced.
-- The game **autosaves** — any broken/half-built state (empty ghost routes,
-  orphaned trains, partial lines) gets persisted. Never leave the game broken.
-- **A track that no trackGroup lists is deleted on the next save load**, and every
-  route running over it is dropped with it (§4). Whatever the mod writes into
-  `state.tracks` needs a group written with it.
-- An uncommitted `generateRoute` route (0 stNodes) can be autosaved as a ghost;
-  strip routes with 0 `stNodes`.
+### Direct commit (preferred)
+
+`applyRouteStNodesChange(routeId, closedStNodes, { clampSchedule?, dryRun?, waypoints? })`
+→ `{ success, scheduleClamped?, requiresScheduleClamp? }`:
+- `closedStNodes` are platform **objects** (it compares `[0].id` with `[last].id`); fewer
+  than 2 → "Route must have at least two stations"; not closed → "Route doesn't loop back
+  to the start".
+- **Licence gate**: unlicensed installs get `{ success: true }` with nothing committed —
+  always read the route back.
+- `updateRoute(...)` builds legs, timings and re-anchors the route's trains; a leg without
+  a path throws ("No path found between <id> and <id>").
+- Then `clampScheduleToTPHLimit` against the effective trains-per-hour limit (train type
+  `tphLimit`, lowered by grade crossings and shared track): if the schedule must change and
+  `clampSchedule` is not set → `{ success: false, requiresScheduleClamp: { tphLimit } }`
+  (no toast, nothing committed).
+- `dryRun` → returns `{ success: true, scheduleClamped }` without committing.
+- Commit: `setTrains(newTrains)`, `setRoutes(newRoutes, true)`, invalidates passenger
+  movements.
+- Any error → red toast "Can't confirm route change" (with an explanation) and
+  `{ success: false }` — also on a dry run.
+- No preview, no pause, no route-edit guard.
+
+### The editor flow (what the game's UI does)
+
+- `setPreviewRoute(route)` pauses the game and stores `previousPauseState`; `null`
+  restores it. **Every** non-null call overwrites `previousPauseState` — including the
+  internal call at the end of each successful batch — so after any successful batch the
+  saved value is `true` and closing leaves the game paused.
+- `setManualRouteOrdering(bool)` (default false). `clearPendingStNodeChanges()`.
+- `changePreviewRoute({ stNodeId, action: "add" | "remove" })`: ignored without a preview or
+  for an unknown stNode; a yard platform (`isYard`) gets the toast "Station track is a
+  yard" and is not queued.
+- `await batchPreviewRouteUpdates()`: de-duplicates the queue (one entry per stNode).
+  Manual ordering strips the closing duplicate, appends the new stNodes, closes the loop
+  again; automatic ordering calls `window.electronAPI.findRoutePathOrder({ stNodes,
+  trackGraph, stations, tracks })` (main process). It checks station `maxCars` against the
+  route's `carsPerTrain`, rebuilds via `updateRoute` and sets the new preview. **It never
+  throws**: failures show a 9 s red "Can't change route" toast and leave the preview as it
+  was.
+- `confirmRouteChange(opts?)` → `applyRouteStNodesChange(preview.id, preview.stNodes,
+  { ...opts, waypoints })`; closes the preview only on success. Without `clampSchedule` an
+  over-limit line fails silently (see above).
+- `discardPreviewRoute()` closes the preview and clears both queues.
+- The game's own agent tool `set_route_stops` sets a whole stop list this way: manual
+  ordering on, preview, remove every old stop, add every new one, one batch,
+  `confirmRouteChange({ clampSchedule: true })`.
+
+### The "Unsaved Route Changes" guard
+
+`RouteEditGuard` (in the navigation panels) shows the dialog when `previewRoute !== null &&
+userAction !== "draw-line-track"`. `userAction` is not in the store: it lives in a React
+context whose value is `{ userAction, setUserAction, … }` (the exposed value is
+`userActionOverride ?? userAction`; `setUserAction` with anything but `"none"` clears the
+override). It is reachable from any element inside the UI provider — e.g. a mod's top-bar
+button `[title="<tooltip>"]` — by reading the element's `__reactFiber…` property and
+walking `.return` until `memoizedProps.value` has a `setUserAction` function and a
+`userAction` key (a second context, `LayerUiContext`, has `userAction` but no setter).
+Values seen: `none`, `draw-line-track`, `select-journey-location`, `measure-distance`
+(override), `draw-parallel-yard`. Closing the active panel group sets `"none"`. The dialog's
+Confirm commits with `clampSchedule: true`; Discard calls `discardPreviewRoute`.
 
 ---
 
 ## 7. Crossovers (terminus turnaround)
 
-Without a crossover at a terminus a train can't switch from the inbound to the
-outbound track, so the route's turnaround path fails ("No valid path…").
-
-> **Crossover auto-placement is version-dependent — and the mod fabricates its
-> own again as of 1.4.10:**
-> - Game **1.4.0–1.4.2** auto-placed scissors-crossovers while a station was drawn
->   (changelog 1.4.0: "Automatic crossover placement during station drawing").
->   Verified live in 1.4.2: every station carried crossovers, so the mod dropped
->   its `terminusCrossoverDiag` / `ensureExtensionCrossovers` code.
-> - Game **1.4.10** turns that into a **Settings toggle, "Auto Crossover", that
->   ships OFF by default** (`settingsCache.autoCrossover`, default `false`).
->   Verified live: freshly-drawn stations carry **no** crossover trackGroups, and
->   both "Nova linha" and "Estender" fail with "No valid path found between station
->   tracks" at the turnaround. Injecting a reversable diagonal at each terminus
->   (below) fixes it — confirmed live (route builds, `stComboTimings` populated,
->   trains spawn, no orphans, clean node distribution — no station three times).
->
-> So the mod **fabricates crossovers again** (`terminusCrossoverDiag`,
-> `ensureExtensionCrossovers`, `injectCrossovers`), independent of the player's
-> setting. Injection dedups on far-end graph linkage, so it's a no-op where a
-> crossover already exists (setting on, or a station that shipped with one).
-
-- A crossover = a `trackGroup` of `type:"scissors-crossover"` **plus diagonal
-  Track objects**: plain-uuid id (no `@@`), `type:"scissors-crossover"`,
-  **`reversable:true`**, `interactable:false`. A scissors X connects two parallel
-  tracks: `diag1: t1.start↔t2.start`, `diag2: t1.end↔t2.end`.
-- What the **pathfinder** actually needs is just a **graph edge** linking the two
-  tracks — i.e. a `reversable` track whose endpoint coords **exactly** equal
-  existing track endpoints. A straight 2-point diagonal is enough (bezier is
-  cosmetic). The endpoints must match coord-for-coord so `coordKey` collides.
-- **Fabricate + inject** (no public/`addCrossover` API; the native tool calls
-  `electronAPI.buildBlueprints` in the main process). The diagonal goes in with a
-  **trackGroup that lists it** — a track no group owns is deleted on the next save
-  load, along with the line built over it (§4):
-  ```js
-  store.getState().setTracks({
-    newTracks: [...tracks, diag],   // diag = {id:uuid, coords:[c1,c2], type:"scissors-crossover",
-                                    //         reversable:true, interactable:false, length, ...}
-    newTrackGroups: [...trackGroups, // {id:uuid, trackIds:[diag.id], centerLine:diag.coords,
-      group],                        //  type:"scissors-crossover", trackLanesType:"parallel", trackType}
-    regenStations: false,           // preserve stNode ids
-    regenRoutesWithTrackIDs: [],
-  });
-  // setTracks rebuilds the whole trackGraph (+ derives stNodes, signals).
-  ```
-  Inject **before** the route's turnaround path is built. A group holding the single
-  diagonal is enough — the game's own crossover instead appends its two diagonals to
-  the *adjacent* parallel group and retypes it `scissors-crossover`
-  (`makeNewScissorsCrossover`), but nothing reads the group's shape back.
-- A save already broken this way is repairable: the tracks are still in the file,
-  so wrapping `loadSave` and giving every unowned track a group before the game
-  reads it brings the dropped lines back (`OrphanTrackRescue`). Verified live on a
-  1.6.0 save whose line had vanished: `adopted 2 orphan track(s)` and the line
-  loaded with its nine trains.
-- This mod's rule for a single terminus station + neighbor: take the station's two
-  platform tracks, pick each one's endpoint **farthest from the neighbor** (the
-  dead-end side), connect those two with a reversable diagonal. 
-- RMSP ships ~16 crossovers, so failures only appear at termini that lack one.
+- A terminus needs a graph path from the arrival platform to the opposite running track;
+  route building never creates one. Without it the leg fails ("No path found…").
+- **Auto Crossover** (`settings.autoCrossover`, default **false**) only acts while drawing
+  track/stations: `autoPlaceStationCrossovers` puts blueprint crossovers on the running
+  parallel/quad group next to each end of a new or touched station (runs ≥ 40 m), never on
+  the station itself.
+- The game's own crossover (`createScissorsCrossover` → `makeNewScissorsCrossover`) refuses
+  station groups, splits a running parallel/quad group into a window
+  (`SCISSORS_CROSSOVER_LENGTH`, 40 m, longer for the turn radius), adds **two** S-curve
+  diagonals (`type: "scissors-crossover"`, `reversable: true`, `interactable: false`,
+  `buildType: "blueprint"`), appends them to the window group and retypes it
+  `"scissors-crossover"`, adds **two crossover signals** and makes the turnback tails
+  reversable. It costs money when `buildBlueprints` builds it.
+- What the pathfinder needs is only a reversable constructed track whose endpoints equal
+  existing track endpoints coordinate-for-coordinate. A mod-fabricated single straight
+  diagonal between the far ends of two platform tracks, owned by its own
+  `scissors-crossover` group and written with `setTracks`, provides that; it has no signal
+  (pending live confirmation of safe operation). The UI's "line terminus without
+  crossover" hint looks for a `scissors-crossover` group whose `centerLine` has a point
+  within 250 m of the station.
+- `api.build.placeBlueprintTracks` forces `type: null, reversable: false, interactable:
+  true, buildType: "blueprint"`, and `buildBlueprints` builds **every** pending blueprint
+  of the player and charges for it — not usable for a reversable diagonal.
+- On load `countPhantomBlueprintCrossovers` warns at ≥ 10 blueprint crossovers sitting on
+  constructed track (an old 1.4.x bug); constructed diagonals don't count.
 
 ---
 
-## 8. Trains & demand-based service
+## 8. Trains, schedules and stock
 
-- **`trainSchedule = { highDemand, mediumDemand, lowDemand, veryLowDemand }` are
-  TRAIN COUNTS** per time-of-day demand tier (NOT headways, NOT trains/hour) —
-  **four** tiers, ordered `high ≥ medium ≥ low ≥ veryLow`. `veryLowDemand` is
-  optional and the game reads it as `veryLowDemand ?? lowDemand`. `highDemand` is
-  the peak fleet for that line.
-- **Demand tier = time of day** (`HOUR_DEMAND_LEVELS`, indexed by hour 0–23), not
-  ridership: **high** = 7–9 & 16–18; **medium** = 6, 10–15, 19; **low** = 3–5,
-  20–22; **veryLow** = 0–2, 23. So a brand-new line needs no ridership history.
-- **Headway ↔ count**: `count = round(cycleSeconds / headwaySeconds)` (the mod floors it
-  at 1 and holds each quieter tier to the busier one's count), where
-  `cycleSeconds = route.stComboTimings[last].departureTime`. The mod defaults to
-  **5/15/30/60-minute** headways: `round(cycle/300 | 900 | 1800 | 3600)`, each
-  configurable from the panel's Settings tab (`ServiceSettings`).
-- The game **auto-spawns** trains each tick (while unpaused) until each route hits
-  its current-hour count, capped at `ownedTrainCount`, spacing them via
-  `findOptimalSpawnStation`. So **setting `trainSchedule` is usually all you need.**
-- Manual spawn: `generateTrain(routeId)` (one train at station index 0) /
-  `spawnTrainAtStation(routeId, stationIndex)`. Neither decrements
-  `ownedTrainCount` (it's a **cap**; starts at `RULES.STARTING_TRAIN_CARS = 30`).
-  Raise the cap with `setOwnedTrainCount(n)` / `buyTrains(...)` only if needed.
-- Set the schedule with `updateRouteProperty(routeId, "trainSchedule", schedule)`.
-
-### ⚠️ Cars are the real budget — not the train cap (`ownedCarsByType`)
-
-The binding inventory the game **charges for and gates on is CARS**
-(`ownedCarsByType[trainType]`), not `ownedTrainCount`. A train uses
-`route.carsPerTrain || trainType.stats.carsPerCarSet` cars; for **heavy-metro**
-(the default type) `minCars = 5`, `maxCars = 15`, `carCost = $2.7M`; `carsPerCarSet`
-was 5 when first probed and reads `1` in 1.4.10 (the mod's offline fallback assumes 5).
-- The game computes **cars needed for a type** as `max` over demand periods of
-  `Σ_routes trainSchedule[period] × carsPerTrain`. Both **"add a train to the
-  schedule"** and **"increase cars per train"** are blocked when that total would
-  exceed `ownedCarsByType[type]` — the latter surfaces the toast **"Not enough
-  train cars to increase cars per train"** (`panels.routeDetails.notEnoughCarsToIncrease`).
-- At game start `ownedTrainCount == ownedCarsByType["heavy-metro"] == 30`, and
-  **`buyTrains(count, type)` raises BOTH in lockstep** (`+count` each) and charges
-  `count × carCost`. `setOwnedTrainCount` raises **only the train cap** — it leaves
-  the car inventory behind, breaking that invariant.
-- **Mod consequence**: raising the fleet cap for free without adding cars lets the
-  mod's aggressive peak schedules (a train every 5 min) run, but pins the car
-  inventory at 30, so the player can't lengthen trains → the toast. Service provisioning
-  now calls **`ensureCarInventory`**: it targets the peak cars this type needs with
-  the current route at `maxCars` (via the game's own formula), then reaches that via
-  `buyTrains(delta, type)` **with the money refunded** (`setMoney(before)`), keeping
-  it free while restoring the count/cars invariant. Verified live: cars 30→110,
-  money unchanged, the increase gate clears at every length.
-- **The cap starves schedules too** (verified live, 1.4.10): `ownedTrainCount` is a
-  single number across every line and spawning stops at it, so a save whose cap sits
-  below the city's peak train count runs short even with cars in stock (cars are
-  per-type, the cap is global — `buyTrains` only keeps them in step for what it
-  buys). `ensureTrainCapacity` raises it to the busiest period's total across all
-  routes (never below the trains already running) via `setOwnedTrainCount`, which is
-  free. Live: cap 91 → 303 and cars 2935 → 3120 while money stayed at 0.
-- **`minCars` is real**: heavy-metro reports `minCars: 5`, `maxCars: 15`,
-  `carsPerCarSet: 1` in 1.4.10 — a per-train length outside that range is refused, so
-  `TrainLength` clamps to both ends.
-- `train = { id, routeId, length, cars, trainType, currentStComboInfo, motion,
-  windows, timings, specs, operationalTime, operatingSchedule, stuckDetection }`.
+- **`trainSchedule`** = `{ highDemand, mediumDemand, lowDemand, veryLowDemand? }` train
+  **counts** per time-of-day tier (`veryLowDemand ?? lowDemand`; loading fills it in).
+  Nothing in the game enforces `high ≥ medium ≥ low ≥ veryLow`; only
+  `getTrainOperatingSchedule` assumes nesting (a train index ≥ `highDemand` logs a warning).
+- **`timetableSchedule`** = `{ mode: "frequency" | "timetable", periods: [{ id, name,
+  startHour, endHour, headwaySeconds }] }`; default periods `early-morning` 5–6, `am-peak`
+  6–9, `midday` 9–16, `pm-peak` 16–19, `early-night` 19–23, `night` 23–5. In timetable mode
+  the count is `ceil(cycle / headway)` of the active period and `trainSchedule` is ignored.
+  The UI toggle is behind the experimental flag `TIMETABLE_SCHEDULING` (off by default).
+- A route runs automatically only when `isScheduleComplete` (`trainSchedule` set, or
+  timetable mode).
+- **Tiers** (`HOUR_DEMAND_LEVELS`): veryLow 0–2, 23; low 3–5, 20–22; medium 6, 10–15, 19;
+  high 7–9, 16–18. API: `getHourDemandLevels()`, `getDemandLevel(hour?)`. Decreases at tier
+  boundaries are smoothed over ±min(cycle, 5400 s).
+- **Auto-spawn**: every sim tick, for each real, non-disrupted, schedule-complete route, if
+  its active trains are below the ideal count it spawns at most one train (unless
+  `trains.length + spawnedThisTick ≥ ownedTrainCount`), at the midpoint of the largest gap
+  (`findOptimalSpawnStation`). Nothing spawns when the longest platform is shorter than the
+  train (`carsPerTrain × carLength`). Setting the schedule is enough; no manual spawn needed.
+- **Yards** (per save, `yardsEnabled`, chosen at game setup, default off): a route without
+  a yard (`yardId`/`yardAssignments`) never auto-spawns and manual spawns throw; trains park
+  in berths (`train.parked`) and run via deadhead temp routes; cars are counted per fleet
+  pool (`computeFleetPools`, real routes only).
+- `spawnTrainAtStation(routeId, index)`: `index` is checked against `stNodes.length` but
+  used as a **stCombo** index — valid `0 … stNodes.length − 2`. Errors become a red toast
+  and `{ success: false, error }`; success shows a "Train spawned" toast. Under the sim host
+  it is forwarded and returns at once. `generateTrain(routeId)` spawns at leg 0 (or stables
+  in a yard). Spawning consumes nothing.
+- **Cars**: a train uses `carsPerTrain || stats.carsPerCarSet` cars. Without yards, cars
+  needed for a type = max over tiers of Σ (routes of the type, temp included)
+  `schedule[tier] × cars` (+ timetable routes' max trains × cars); both "add a train" and
+  "increase cars per train" (`notEnoughCarsToIncrease`) are gated on
+  `ownedCarsByType[type]`. Loading raises illegal low car counts (`raiseIllegalCarsPerTrain`).
+- **heavy-metro** 1.8.0: `minCars` 5 (2 with the experimental `FLEXIBLE_CAR_COUNTS`),
+  `defaultCars` 5, `maxCars` 15, `carsPerCarSet` 1, `carCost` 2 700 000, `tphLimit` 42,
+  `carLength` 18.35.
+- `buyTrains(count, type, companyId?)`: `count` cars; `+count` to `ownedTrainCount` **and**
+  `ownedCarsByType[type]`; cost `count × carCost`; refused with "Insufficient funds…" when
+  `money < cost` **even in sandbox** (where `addExpense` then deducts nothing); records a
+  `trainPurchase` expense in `financialHistory` and fires `onMoneyChanged`.
+- `ownedTrainCount` (starts at `RULES.STARTING_TRAIN_CARS` = 30) caps spawning, counting
+  every train including parked ones; `setOwnedTrainCount(n)` is a plain set.
+- Store `setMoney(m)` is a plain synchronous set (no hook). The public
+  `api.actions.setMoney` is deferred to a microtask, fires `onMoneyChanged`, and is blocked
+  during challenges.
+- In competitive mode the cap and car stock are per company.
 
 ---
 
-## 9. UI modding API (`window.SubwayBuilderAPI`)
+## 9. Saves and sessions
 
-- **Styling: the stylesheet is pre-built, so a class the game never uses does not
-  exist.** Panel markup styled with Tailwind classes only renders as intended when
-  the game's own UI already uses that class; anything else is a silent no-op.
-  Verified live in 1.4.10: `h-5 w-9`, `h-4 w-4`, `w-20`, `gap-2/3`, `px-2/3`,
-  `py-1/2`, `space-y-2/3/4`, `text-xs/sm`, `rounded-md`, `rounded-full`,
-  `border-border`, `bg-primary`, `bg-primary/5`, `bg-primary/20`,
-  `bg-primary-foreground`, `text-muted-foreground`, `opacity-50`, `shrink-0`,
-  `uppercase`, `tracking-wide`, `text-right`, `transition-colors`,
-  `transition-all` all resolve — while **`top-0.5`, `left-0.5` and any arbitrary
-  value (`left-[1.125rem]`) resolve to nothing**. Set geometry inline instead. To
-  check a class, append a hidden `<div>` carrying it and read `getComputedStyle`.
-
-- Namespaces: `hooks` (22), `gameState`, `actions`, `stations`, `cities`, `ui`,
-  `map`, `utils`, `storage`, `trains`, `popTiming`, `career`.
-- All of `addToolbarButton`, **`addToolbarPanel`**, `addFloatingPanel`,
-  `registerComponent` register into the **`"top-bar"`** uiComponents location.
-  Their buttons render as **`<div title="…">`** in the mods strip (a scrollable
-  `max-w-[200px] overflow-x-auto` row), **not `<button>`** — query the DOM by
-  `[title]`. `icon` is a key into a curated set (e.g. `"Waypoints"`); an unknown
-  icon makes the component render `null` (no button).
-- Two panel variants, both with a `render` content prop (invoked as
-  `React.createElement(render)`, i.e. a **real React component** — `api.utils.React`
-  hooks `useState`/`useEffect`/`useMemo`/`useRef` work; closing the panel
-  **unmounts** `render`, good for cleanup effects):
-  - **`addToolbarPanel({ id, icon, tooltip, title, width, render })`** — a panel
-    anchored top-right. ⚠️ It mounts a full-screen **`fixed inset-0 z-50` modal
-    backdrop** (closes on outside-click) that **eats the map's wheel/drag events**
-    — you can't pan/zoom with it open. Avoid for anything you want open while
-    using the map.
-  - **`addFloatingPanel({ id, icon, tooltip, title, defaultWidth, defaultHeight,
-    minWidth, minHeight, render })`** — a draggable, resizable window (position/size
-    persisted to `localStorage`). Its wrapper is `fixed z-50 pointer-events-auto`
-    bounded to the window rect (NOT `inset-0`), so **the map stays interactive**.
-    `render` gets `{ width, height }` props. **This mod uses this one.**
-- ⚠️ **Registration timing**: a panel/button registered at mod-load time is **wiped
-  when the game rebuilds the top bar during city load**. Re-register on the
-  lifecycle hooks (`onGameInit`/`onCityLoad`/`onMapReady`). `addToolbarPanel` doesn't
-  dedupe (`addFloatingPanel` replaces by id), so `unregisterComponent("top-bar", id)`
-  first → exactly one button. (An earlier game version didn't render these reliably;
-  in 1.4.2 they work.) Note: a renderer-only `location.reload()` can serve a **cached**
-  mod bundle — a full app relaunch is the truest fresh-load test.
-- `api.utils.components` are generic primitives only (Button, Card, Badge, Tooltip,
-  Input, Select…) — **no** domain components (no route-details/station-list); style
-  with the game's Tailwind tokens (`bg-primary`, `border-border`, `text-muted-foreground`).
-- `api.gameState`: `getStations, getRoutes, getTracks, getTrains, getDemandData,
-  getRouteRidership, getStationRidership, getLineMetrics, getStationGroups, …`
-  (read-only; new lines report 0 ridership).
-- `api.ui.showNotification(message, "success")` shows a toast; `api.utils.getMap()`
-  returns the live MapLibre/Mapbox-GL map (replaced on city load — never cache it);
-  `api.trains.getTrainType(id).stats` gives `{ minCars, maxCars, carsPerCarSet, carCost }`;
-  `api.gameState.getRoutes()` lists routes (temp routes included).
-- The floating panel's geometry is persisted by the game in
-  `localStorage["floating-panel-<id>"]` as `{ x, y, width, height }` (px).
-- `api.hooks`: `onStationBuilt, onBlueprintPlaced, onTrackBuilt, onCityLoad, onMapReady,
-  onGameInit, …`. Note `onBlueprintPlaced` fires **before** the new station is in
-  the store.
+- `loadSave(save)` is **synchronous**. Order: migrations v1–v5 → `setStNodes` →
+  `removeOrphanTracks(tracks, trackGroups, routes)` → dedupe coordinates →
+  `healTurnbackTails` → `setTracks({ regenStations: true, skipHistory: true })` →
+  `setStations` → signals → `validateRoutesAndTrains`. The save keeps `data.tracks`,
+  `data.trackGroups`, `data.routes`, `data.trains`, … (version 5); routes are restored with
+  their fields as saved.
+- `removeOrphanTracks` now **keeps** group-less tracks that a route's legs or terminus
+  alternates use ("Keeping N track(s) with no track group that routes still run on"); only
+  unused group-less tracks are removed.
+- `validateRoutesAndTrains` no longer drops a route with missing tracks: it empties its legs
+  and timings, sets `disruption: "Tracks this route ran on no longer exist"`, tries to
+  re-path it ("Service restored") and otherwise opens a restored `trackEditSession`. Only
+  temp routes whose parent is gone are dropped.
+- The game calls `loadSave` through a reference `StoreInitializer` captured at its first
+  render, so a wrapper assigned onto `getState().loadSave` later is not used for that load
+  (escape-menu loads reload the page straight into the game and race the mod loader).
+- **Session id**: `gameSessionId` — a fresh v4 at module init and in `loadInitialData`
+  (every new game and every load, before the save is applied); `loadSave` then restores
+  `save.gameSessionId || v4()`; every save writes it. So: new game → new id; load → the
+  saved id; "save as" and autosaves keep the id (one id per playthrough lineage); a save
+  without the field gets a new id on each load until saved again. `onCityLoad` fires inside
+  `loadInitialData`, i.e. before the restore. `api.gameState.getGameSessionId()` returns it.
+- `currentSaveInfo = { id, name }` (set by `loadSave` and manual saves);
+  `api.gameState.getSaveName()` returns its name or null.
+- **The renderer persists across games**: exit to menu is SPA navigation; loading from the
+  menu does not reload; mods run once per renderer. Only an escape-menu load or an import
+  reloads the page. Module state of a mod therefore leaks into the next game unless the mod
+  scopes it by session.
+- There is no slot for mod data inside a save.
 
 ---
 
-## 10. The route-edit guard (`userAction`)
+## 10. Modding API (`window.SubwayBuilderAPI`)
 
-Game 1.4.10 pops an **"Unsaved Route Changes"** modal whenever `previewRoute` is set while
-the UI's `userAction` is anything but `"draw-line-track"` — which is what a preview opened
-by a mod looks like. `userAction` is not in the store: it lives in a React context
-(`useUi`) whose value is `{ userAction, setUserAction, … }`. It is reachable from any
-element rendered inside the UI provider — the mod's own top-bar button,
-`[title="Auto Lines"]`, is one — by reading the element's own property whose name starts
-with `__reactFiber` and walking `fiber.return` until `memoizedProps.value` carries a
-`setUserAction` function and a `userAction` key. Call `setUserAction("draw-line-track")`
-right before opening a preview and `setUserAction("none")` once it is committed or closed,
-as the game's own draw-line flow does. If the shape changes the walk finds nothing and the
-modal simply returns; nothing else breaks.
+- **Loader**: at app boot (`requestIdleCallback`), each enabled mod's script runs once via
+  `new Function("__modName", "(function(){ 'use strict'; try { <script> } catch (e) { … }
+  })()")` at global scope. Before each run the loader removes that mod's UI and sets the mod
+  context. `version` is `"1.0.0"`. The top-level object and its namespaces are frozen
+  (`utils` is not). `utils.React` is the host React.
+- **Mod context**: the current mod id is set only during the script's synchronous run and
+  during hook callbacks. `api.storage.get/set/delete/keys` called from React renders, event
+  handlers or timers log "called outside of mod context" and do nothing — capture
+  `api.storage.scoped()` at load time. Storage is async IPC to `<userData>/mod-data/<id>.json`,
+  one file per mod, shared by every save.
+- **Hooks** return an unsubscribe function. `onGameInit` (new game only; skipped when a save
+  is loaded), `onGameLoaded(saveName)` (inside `loadSave`; replays on subscription when a
+  save is loaded), `onGameSaved(saveName)`, `onGameEnd` (exit to menu, quit, escape-menu
+  load before its reload, leaving the tutorial), `onCityLoad(cityCode)` (end of
+  `loadInitialData`, no replay), `onMapReady(map)` (no replay), `onScheduleChange`,
+  `onRouteCreated`, `onRouteDeleted`, `onTrainSpawned`, `onPauseChanged` (fires for route and
+  track edit pauses), and more. `reloadMods()` clears every mod's hooks and UI, re-runs the
+  mods and replays `onMapReady`, `onGameInit` (new-game session only), `onCityLoad`,
+  `onDemandChange`, `onGameLoaded`. Re-running a script by other means (e.g. CDP
+  re-injection) clears only its UI — its hooks are then registered twice.
+- **UI**: `registerComponent`, `addToolbarButton`, `addToolbarPanel`, `addFloatingPanel`
+  upsert by id (no unregister needed); each call makes a new component, so re-registering
+  remounts it and closes an open panel. `onGameEnd` clears **all** mods' UI
+  (`uiComponents.clear()`); city load no longer clears anything. Buttons render as
+  `<div title="…">` in an inline `flex items-center gap-1` row. `icon` keys into the full
+  lucide set (`Waypoints` exists; unknown icons log and render nothing).
+- **`addFloatingPanel`** (defaults 500 × 400, min 300 × 200): portaled into
+  `#mod-overlay-root` (`fixed inset-0 z-50 pointer-events-none`); the window itself is
+  `fixed z-50 pointer-events-auto` on its own rectangle, so the map stays interactive. It
+  renders `React.createElement(render, { width, height: height − 50 })` in a `flex-1
+  overflow-hidden p-2` box (the mod scrolls its own content). Geometry is saved to
+  `localStorage["floating-panel-<id>"]` as `{ x, y, width, height }`, only while the panel is
+  open, and is not clamped on read (default position x = `max(50, innerWidth − w − 80)`,
+  y = 60; dragging clamps x to `[0, innerWidth − 100]`, y to `[0, innerHeight − 50]`).
+- `ui.showNotification(message, type = "info", title?)` → toast titled `title || "Mod
+  Notification"`; queued until a game screen mounts.
+- `gameState.getRoutes({ includeTempRoutes })` includes temp routes unless
+  `includeTempRoutes === false`, and returns the live array. `utils.getMap()` returns the
+  map set at `onMapReady` (null after removal). `utils.getCityCode()`, `utils.getConstants()`
+  (`RULES`), `trains.getTrainType(id)` (live `TRAIN_TYPES[id]`).
+- Network: mods can reach first-party hosts, `localhost` and `127.0.0.1` only.
+- **Styling**: the stylesheet is pre-built Tailwind; a class the game never uses does not
+  exist (fractional and arbitrary utilities such as `top-0.5`, `left-[1.125rem]` do
+  nothing). Verified present in 1.4.10 (re-check on 1.8.0): `h-5 w-9`, `h-4 w-4`, `w-20`,
+  `gap-2/3`, `px-2/3`, `py-1/2`, `space-y-2/3/4`, `text-xs/sm`, `rounded-md`,
+  `rounded-full`, `border-border`, `bg-primary`, `bg-primary/5`, `bg-primary/20`,
+  `bg-primary-foreground`, `text-muted-foreground`, `opacity-50`, `shrink-0`, `uppercase`,
+  `tracking-wide`, `text-right`, `transition-colors`, `transition-all`. Probe a class live
+  by appending a hidden element and reading `getComputedStyle`.
+
+---
+
+## What changed since 1.6 (invalidates older notes)
+
+| Area | Before (1.4–1.6 notes) | 1.8.0 |
+|---|---|---|
+| Platforms | exactly two per station | 1…N; pocket stations; `express-station` type; yard berths |
+| Coord key | "two formats by version" | one rule; prefix by hemisphere; rounded to `COORD_PRECISION` |
+| Route build | preview, one node at a time, `batchPreviewRouteUpdates` throws "No valid path…" | `applyRouteStNodesChange` direct commit; batch never throws (toast); TPH clamp; manual ordering accepts a whole list |
+| `confirmRouteChange` | no return; licence gate | returns `{ success, … }`; can fail silently without `clampSchedule`; licence gate kept |
+| Pause | not tracked | preview pauses; editor flow leaves the game paused |
+| `deleteRoute` | removes route and its trains | removes route and temp children; not its own trains |
+| `setRoutes` 2nd arg | full regen vs cheap write | only geojson; station links always rebuilt; orphan temp routes dropped |
+| `updateRouteProperty` | assumed to re-time | raw write |
+| Temp routes | preview leftovers, safe to strip | redirects and yard deadheads; game cleans them; stripping deletes trains |
+| Trains | mod spawns | game auto-spawns to the schedule; yards gate it; spawn index = leg index |
+| Schedules | `trainSchedule` only | plus `timetableSchedule` (flagged); TPH limit |
+| heavy-metro | carsPerCarSet 5 | carsPerCarSet 1, defaultCars 5, tphLimit 42 |
+| Save load | unowned tracks deleted, routes over them dropped | used tracks kept; routes disrupted, not dropped |
+| `loadSave` wrapper | intercepts every load | captured reference; may be missed |
+| UI registration | wiped on city load; unregister first | upsert; wiped on game end; re-register closes an open panel |
+| Floating panel | render gets `{ width, height }` | height − 50, `overflow-hidden` box, portaled overlay root |
+| Persistence | localStorage only | `api.storage` (per mod) + `getGameSessionId()` for per-save scoping |
