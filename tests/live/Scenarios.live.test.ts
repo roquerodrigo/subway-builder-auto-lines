@@ -54,14 +54,14 @@ const control = GameControl.connect()
 const panel = new PanelDriver(control)
 let areaIndex = 0
 
-function builderFor(scenario: Scenario): LiveNetworkBuilder {
+function builderFor(scenario: Scenario, autoCrossovers = true): LiveNetworkBuilder {
   const index = areaIndex++
   const origin: readonly [number, number] = [
     FIRST_ORIGIN[0] + (index % ORIGINS_PER_ROW) * ORIGIN_STEP,
     FIRST_ORIGIN[1] - Math.floor(index / ORIGINS_PER_ROW) * ORIGIN_STEP,
   ]
 
-  return new LiveNetworkBuilder(control, scenario, origin, `T${String(index).padStart(2, '0')}`)
+  return new LiveNetworkBuilder(control, scenario, origin, `T${String(index).padStart(2, '0')}`, autoCrossovers)
 }
 
 async function chooseForks(
@@ -247,6 +247,41 @@ describe('scenarios in the running game', () => {
       expect(await failureToastsSince(since)).toEqual([])
     },
   )
+})
+
+describe('terminus turnaround in the running game', () => {
+  beforeAll(async () => {
+    await control.startGame(CITY)
+  })
+
+  it('refuses a line whose termini have no crossover, then builds it once crossovers are added', async () => {
+    const scenario = NEW_LINE_SCENARIOS.find((candidate) => candidate.id === 'new-line-straight')
+    if (scenario === undefined) {
+      throw new Error('new-line-straight is missing from the catalog')
+    }
+    const since = Date.now()
+    const builder = builderFor(scenario, false)
+    await builder.build(new Set(scenario.stations.map((spec) => spec.id)), scenario.links)
+    const label = `${builder.nameOf('a')} ↔ ${builder.nameOf('d')}`
+    await panel.openTab('New line')
+    await panel.choose(0, label)
+    const refused = await panel.clickAction('Create line')
+    expect(refused.text).toContain(
+      `Trains can't turn back at ${builder.nameOf('a')} and ${builder.nameOf('d')}. Add a crossover next to them, or draw them with Auto crossovers on, then try again.`,
+    )
+    expect(await routesNamed(builder.nameOf('').trim())).toEqual([])
+    await builder.addCrossoverBeside('a', 'b')
+    await builder.addCrossoverBeside('d', 'c')
+    await panel.openTab('New line')
+    await panel.choose(0, label)
+    const created = await panel.clickAction('Create line')
+    expect(created.text, created.text).toContain('Line created successfully!')
+    const [route] = await routesNamed(builder.nameOf('').trim())
+    expect(route?.timings).toBeGreaterThan(0)
+    const expected = named(builder, scenario.expected.sequence)
+    expect(route?.stations).toSatisfy((stations: string[]) => sameCycle(stations, expected))
+    expect(await failureToastsSince(since)).toEqual([])
+  })
 })
 
 describe('scenarios the builder cannot reproduce in the game', () => {
