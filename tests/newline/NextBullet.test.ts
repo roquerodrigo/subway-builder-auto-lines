@@ -17,11 +17,18 @@ describe('nextBullet (§7.4)', () => {
     expect(nextBullet([route('r1'), route('r2', 'A')])).toBe('1')
   })
 
+  it('takes the first number no line uses, filling the gap a deleted line left', () => {
+    expect(nextBullet([route('r1', '2'), route('r2', '3')])).toBe('1')
+    expect(nextBullet([route('r1', '1'), route('r2', '3'), route('r3', '2')])).toBe('4')
+    expect(nextBullet([route('r1', '1'), route('r2', '4'), route('r3', '2')])).toBe('3')
+  })
+
   it('counts "10X" as 10', () => {
-    expect(nextBullet([route('r1', '3'), route('r2', '10X'), route('r3', '9', null)])).toBe('11')
+    const lines = Array.from({ length: 9 }, (_, index) => route(`r${String(index)}`, String(index + 1)))
+    expect(nextBullet([...lines, route('r10', '10X', null)])).toBe('11')
   })
 
   it('ignores temp routes', () => {
-    expect(nextBullet([route('r1', '2'), route('r2', '50 (temp)', 'r1')])).toBe('3')
+    expect(nextBullet([route('r1', '1'), route('r2', '2 (temp)', 'r1')])).toBe('2')
   })
 })
