@@ -1,11 +1,13 @@
 import type { CreateOutcome } from '@/application/AutoLines'
 import type { BuildDependencies } from '@/building/BuildContext'
 import type { RouteCommitter } from '@/building/RouteCommitter'
+import type { LineColorPalette } from '@/newline/LineColorPalette'
 import type { BranchChoices, NewLineCorridor } from '@/newline/NewLinePlan'
 
 import { findRoute, hasEditInProgress, platformObjects, snapshotNetwork } from '@/building/BuildContext'
 import { planCorridor } from '@/newline/CorridorPlanner'
 import { effectivePath } from '@/newline/EffectivePath'
+import { lineFullName } from '@/newline/LineFullName'
 import { newLineSequence } from '@/newline/NewLineSequence'
 import { nextBullet } from '@/newline/NextBullet'
 import { findOrphanGroups } from '@/newline/OrphanGroups'
@@ -25,6 +27,7 @@ export class LineCreator {
   constructor(
     private readonly dependencies: BuildDependencies,
     private readonly committer: RouteCommitter,
+    private readonly palette: LineColorPalette,
   ) {}
 
   async create(shown: ShownNewLine, choices: BranchChoices, color: string): Promise<CreateOutcome> {
@@ -49,10 +52,13 @@ export class LineCreator {
     if (noTurnaround !== null) {
       return noTurnaround
     }
+    const bullet = nextBullet((store.state().routes ?? []).filter(isRealLine))
+    const fullName = lineFullName(bullet, this.palette.nameOf(color))
     const route = store.state().generateRoute?.({
-      customBullet: nextBullet((store.state().routes ?? []).filter(isRealLine)),
+      customBullet: bullet,
       customColor: color,
       customShape: SQUARE_SHAPE,
+      ...(fullName === undefined ? {} : { customFullName: fullName }),
     })
     if (route === undefined) {
       throw new Error('generateRoute is unavailable')

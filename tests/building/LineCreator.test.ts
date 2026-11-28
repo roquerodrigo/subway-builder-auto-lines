@@ -7,10 +7,13 @@ import { LineCreator } from '@/building/LineCreator'
 import { DirectRouteCommitter } from '@/building/RouteCommitter'
 import { networkSnapshot } from '@/network/NetworkSnapshot'
 import { planCorridor } from '@/newline/CorridorPlanner'
+import { LineColorPalette } from '@/newline/LineColorPalette'
 import { findOrphanGroups } from '@/newline/OrphanGroups'
 
 import { fakeGame } from '../support/fakeGame'
 import { buildNetwork, point } from '../support/network'
+
+const palette = new LineColorPalette()
 
 function groupGame(
   options: { commits?: boolean, validates?: boolean } = {},
@@ -44,30 +47,41 @@ function groupGame(
 describe('LineCreator', () => {
   it('builds the new-line sequence on a generated, numbered square route (N1)', async () => {
     const { dependencies, game, provision, shown, sortLines } = groupGame()
-    const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game)).create(shown, {}, '#d70000')
+    const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(shown, {}, '#d70000')
     expect(outcome).toEqual({ kind: 'created', yardNote: 'note' })
     expect(game.appliedSequences).toEqual([['a#1', 'b#1', 'c#1', 'b#2', 'a#1']])
-    expect(game.state().routes?.[0]).toMatchObject({ bullet: '1', color: '#d70000', shape: 'square' })
+    expect(game.state().routes?.[0]).toMatchObject({
+      bullet: '1',
+      color: '#d70000',
+      fullName: 'Line 1 - Red',
+      shape: 'square',
+    })
     expect(provision).toHaveBeenCalled()
     expect(sortLines).toHaveBeenCalled()
   })
 
+  it('leaves the full name to the game when the color is not in the palette', async () => {
+    const { dependencies, game, shown } = groupGame()
+    await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(shown, {}, '#123456')
+    expect(game.state().routes?.[0]?.fullName).toBeUndefined()
+  })
+
   it('refuses while an edit is open, and when the group is gone or changed', async () => {
     const editing = groupGame({}, { previewRoute: { id: 'x', stNodes: [] } })
-    expect(await new LineCreator(editing.dependencies, new DirectRouteCommitter(editing.game)).create(editing.shown, {}, '#fff'))
+    expect(await new LineCreator(editing.dependencies, new DirectRouteCommitter(editing.game), palette).create(editing.shown, {}, '#fff'))
       .toEqual({ kind: 'refused', reason: 'edit-in-progress' })
     const { dependencies, game, shown } = groupGame()
     const gone = { ...shown, groupKey: 'missing' }
-    expect(await new LineCreator(dependencies, new DirectRouteCommitter(game)).create(gone, {}, '#fff'))
+    expect(await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(gone, {}, '#fff'))
       .toEqual({ kind: 'refused', reason: 'network-changed' })
     const changed = { ...shown, corridor: { forks: [], path: ['a', 'b'] } }
-    expect(await new LineCreator(dependencies, new DirectRouteCommitter(game)).create(changed, {}, '#fff'))
+    expect(await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(changed, {}, '#fff'))
       .toEqual({ kind: 'refused', reason: 'network-changed' })
   })
 
   it('refuses without generating a route when a terminus has no crossover nearby', async () => {
     const { dependencies, game, shown } = groupGame({}, {}, ['a'])
-    const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game)).create(shown, {}, '#fff')
+    const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(shown, {}, '#fff')
     expect(outcome).toEqual({ kind: 'no-turnaround', stationNames: ['C'] })
     expect(game.state().routes).toEqual([])
     expect(game.appliedSequences).toEqual([])
@@ -76,7 +90,7 @@ describe('LineCreator', () => {
   it('deletes the generated route when the commit fails or is ignored', async () => {
     for (const options of [{ validates: false }, { commits: false }]) {
       const { dependencies, game, provision, shown } = groupGame(options)
-      const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game)).create(shown, {}, '#fff')
+      const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(shown, {}, '#fff')
       expect(outcome).toEqual({ kind: 'not-created' })
       expect(game.deletedRoutes).toEqual(['generated-0'])
       expect(provision).not.toHaveBeenCalled()
@@ -86,14 +100,14 @@ describe('LineCreator', () => {
   it('deletes the generated route and rethrows when committing throws', async () => {
     const { dependencies, game, shown } = groupGame()
     const committer: RouteCommitter = { commit: () => Promise.reject(new Error('boom')) }
-    await expect(new LineCreator(dependencies, committer).create(shown, {}, '#fff')).rejects.toThrow('boom')
+    await expect(new LineCreator(dependencies, committer, palette).create(shown, {}, '#fff')).rejects.toThrow('boom')
     expect(game.deletedRoutes).toEqual(['generated-0'])
   })
 
   it('throws when the game cannot generate a route', async () => {
     const { dependencies, game, shown } = groupGame()
     game.patch({ generateRoute: () => undefined })
-    await expect(new LineCreator(dependencies, new DirectRouteCommitter(game)).create(shown, {}, '#fff'))
+    await expect(new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(shown, {}, '#fff'))
       .rejects.toThrow('generateRoute is unavailable')
   })
 })

@@ -86,7 +86,7 @@ describe('AutoLinesService', () => {
     const [group] = autoLines.orphanGroups()
     expect(group?.label).toBe('X ↔ Y')
     const view = autoLines.newLine(group?.key ?? '')
-    expect(view?.initialColor).toBe('#d70000')
+    expect(view?.initialColor).toBe('#2f6fe4')
     expect(view?.stationNames({})).toEqual(['X', 'Y'])
     expect(view?.drawing({}, '#fff')?.color).toBe('#fff')
     await autoLines.createLine(group?.key ?? '', {}, '#fff')
