@@ -3,6 +3,7 @@ import type { Route } from '@/game/Route'
 import type { TrackNetwork } from '@/network/TrackNetwork'
 
 import { chainOf } from '@/extend/ExtensionChain'
+import { skippedStops, withSkippedStops } from '@/extend/SkippedStops'
 import { splice } from '@/extend/Splice'
 
 export interface ExtensionSequence {
@@ -16,7 +17,7 @@ export function extensionSequence(
   plan: ExtendPlan,
   choices: ForkChoices,
 ): ExtensionSequence {
-  let openCycle = openCycleOf(route.stNodes.map((platform) => platform.id))
+  let openCycle = openCycleOf(withSkippedStops(route, skippedStops(network, route)))
   const newTerminusIds: string[] = []
   for (const endpoint of plan.endpoints) {
     const chain = chainOf(endpoint, choices)

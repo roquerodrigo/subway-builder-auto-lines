@@ -119,6 +119,11 @@ route = { id, companyId, bullet, fullName?, color, textColor, bordered?, font?,
 - **Closed loop**: `stNodes[0].id === stNodes[last].id`. Count station multiplicity over
   `stNodes[0 … last-1]`: intermediate stations twice, termini once. `stCombos` has
   `stNodes.length − 1` legs `{ startStNodeId, endStNodeId, path:[…], distance }`.
+  Each `path` entry is `{ trackId, reversed, length, signals }` in travel order; mapping
+  `trackId` to the stNode whose `trackIds` list it gives the platforms a leg runs through,
+  including those of stations it passes without stopping (confirmed live: a line stopping
+  only at A and D lists B and C on the outbound leg and their other platforms on the way
+  back).
 - **Cycle** = `stComboTimings[last].departureTime` (`getRouteCycleTimeSeconds`; 0 when
   untimed). Timings are produced only by `estimateRouteTimes` inside `updateRoute` (stop or
   track edits) and reused when paths and speeds are unchanged — changing `carsPerTrain`

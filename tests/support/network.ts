@@ -53,7 +53,7 @@ export function buildNetwork(spec: NetworkSpec): GameState {
     platformsByStation.set(station.id, platforms)
     const platformIds = platforms.map((_, side) => `${station.id}#${side + 1}`)
     platformIds.forEach((id, side) => {
-      stationNodes.push({ center: platforms[side] as Coordinate, id, trackIds: [] })
+      stationNodes.push({ center: platforms[side] as Coordinate, id, trackIds: [platformTrackId(id)] })
     })
     stations.push({
       coords: station.at,
@@ -141,22 +141,56 @@ export function networkOf(spec: NetworkSpec): NetworkFixture {
   return { network: networkSnapshot(state), state }
 }
 
+export function platformTrackId(platformId: string): string {
+  return `platform-track-${platformId}`
+}
+
 export function point(east: number, north: number): Coordinate {
   return [east * GRID_UNIT_DEGREES, north * GRID_UNIT_DEGREES]
 }
 
-export function routeOver(state: GameState, platformIds: readonly string[], id = 'route-1'): Route {
+export function routeOver(
+  state: GameState,
+  platformIds: readonly string[],
+  id = 'route-1',
+  passedPlatforms: Readonly<Record<number, readonly string[]>> = {},
+): Route {
   const byId = new Map((state.stNodes ?? []).map((platform) => [platform.id, platform]))
+  const stNodes = platformIds.map((platformId) => {
+    const platform = byId.get(platformId)
+    if (platform === undefined) {
+      throw new Error(`the fixture has no platform ${platformId}`)
+    }
 
-  return {
-    id,
-    stNodes: platformIds.map((platformId) => {
-      const platform = byId.get(platformId)
-      if (platform === undefined) {
-        throw new Error(`the fixture has no platform ${platformId}`)
-      }
+    return platform
+  })
+  const stCombos = stNodes.slice(0, -1).map((platform, position) => ({
+    endStNodeId: stNodes[position + 1]?.id ?? platform.id,
+    path: [platform.id, ...(passedPlatforms[position] ?? []), stNodes[position + 1]?.id ?? platform.id]
+      .map((platformId) => ({ trackId: platformTrackId(platformId) })),
+    startStNodeId: platform.id,
+  }))
 
-      return platform
-    }),
+  return { id, stCombos, stNodes }
+}
+
+export function routeStoppingAt(
+  state: GameState,
+  platformIds: readonly string[],
+  stopStationIds: readonly string[],
+  id = 'route-1',
+): Route {
+  const stops = new Set(stopStationIds)
+  const kept: string[] = []
+  const passed: Record<number, string[]> = {}
+  for (const platformId of platformIds) {
+    if (stops.has(platformId.split('#')[0] ?? platformId)) {
+      kept.push(platformId)
+    } else {
+      const leg = kept.length - 1
+      passed[leg] = [...(passed[leg] ?? []), platformId]
+    }
   }
+
+  return routeOver(state, kept, id, passed)
 }

@@ -3,6 +3,7 @@ export interface ExtendPlan {
   readonly hasAction: boolean
   readonly lineStationIds: readonly string[]
   readonly routeId: string
+  readonly skippedStationIds: readonly string[]
 }
 
 export interface Fork {

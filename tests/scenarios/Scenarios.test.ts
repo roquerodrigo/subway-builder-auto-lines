@@ -11,7 +11,7 @@ import { findOrphanGroups } from '@/newline/OrphanGroups'
 import type { ExtendScenario, NewLineScenario, Scenario } from './ScenarioCatalog'
 import type { ScenarioOutcome } from './ScenarioDiagram'
 
-import { networkOf, routeOver } from '../support/network'
+import { networkOf, routeStoppingAt } from '../support/network'
 import { EXTEND_SCENARIOS, NEW_LINE_SCENARIOS, SCENARIOS } from './ScenarioCatalog'
 import { scenarioDiagram } from './ScenarioDiagram'
 import { scenarioIndex } from './ScenarioIndex'
@@ -35,8 +35,10 @@ function run(scenario: Scenario): ScenarioOutcome {
 function runExtend(scenario: ExtendScenario): ScenarioOutcome {
   const { network, state } = networkOf(scenario)
   const lineSequence = newLineSequence(network, scenario.expected.line)
-  const route = routeOver(state, lineSequence?.platformIds ?? [])
+  const stops = scenario.expected.stops ?? scenario.expected.line
+  const route = routeStoppingAt(state, lineSequence?.platformIds ?? [], stops)
   const plan = planExtension(state, network, route)
+  expect(plan.skippedStationIds).toEqual(scenario.expected.skipped ?? [])
   expect(plan.endpoints.map((endpoint) => ({
     automatic: endpoint.automaticStationIds,
     fork: endpoint.fork === null
@@ -46,7 +48,8 @@ function runExtend(scenario: ExtendScenario): ScenarioOutcome {
   }))).toEqual(scenario.expected.endpoints)
   expect(plan.hasAction).toBe(scenario.expected.sequence !== null)
   const choices = scenario.expected.choices ?? {}
-  const offered = plan.endpoints.some((endpoint) => chainOf(endpoint, choices).length > 0)
+  const growsAtAnEnd = plan.endpoints.some((endpoint) => chainOf(endpoint, choices).length > 0)
+  const offered = plan.skippedStationIds.length > 0 || growsAtAnEnd
   const sequence = offered ? stationsOf(extensionSequence(network, route, plan, choices).platformIds) : null
   expect(sequence).toEqual(scenario.expected.sequence)
   if (sequence !== null) {
@@ -54,12 +57,13 @@ function runExtend(scenario: ExtendScenario): ScenarioOutcome {
   }
 
   return {
-    existing: stationsOf(lineSequence?.platformIds ?? []),
+    existing: stationsOf(route.stNodes.map((platform) => platform.id)),
     options: plan.endpoints.flatMap((endpoint) =>
       (endpoint.fork?.options ?? [])
         .filter((option) => option.terminusId !== choices[endpoint.fork?.atStationId ?? ''])
         .map((option) => option.stationIds)),
     result: sequence ?? [],
+    skipped: plan.skippedStationIds,
   }
 }
 

@@ -39,7 +39,8 @@ export class LineExtender {
     if (plansDiffer(shown, current, network, route, choices)) {
       return { kind: 'refused', reason: 'network-changed' }
     }
-    if (current.endpoints.every((endpoint) => chainOf(endpoint, choices).length === 0)) {
+    const growsAtAnEnd = current.endpoints.some((endpoint) => chainOf(endpoint, choices).length > 0)
+    if (!growsAtAnEnd && current.skippedStationIds.length === 0) {
       return { kind: 'nothing-to-add' }
     }
     const sequence = extensionSequence(network, route, current, choices)

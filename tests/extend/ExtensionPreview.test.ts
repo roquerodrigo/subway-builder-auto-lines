@@ -41,6 +41,7 @@ describe('extensionStationList', () => {
       hasAction: true,
       lineStationIds: ['a', 'b'],
       routeId: 'route-1',
+      skippedStationIds: [],
     }
     expect(rows(extensionStationList(plan, network, {}))).toEqual(['b*', 'a'])
   })

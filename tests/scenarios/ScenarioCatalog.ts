@@ -19,6 +19,8 @@ export interface ExtendExpectation {
   readonly endpoints: readonly ExpectedEndpoint[]
   readonly line: readonly string[]
   readonly sequence: null | readonly string[]
+  readonly skipped?: readonly string[]
+  readonly stops?: readonly string[]
 }
 
 export interface ExtendScenario extends ScenarioBase {
@@ -443,6 +445,38 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     links: chain('a', 'b', 'p', 'c'),
     stations: [station('a', 0, 0, served), station('b', 1, 0, served), station('p', 2, 0, { noBoarding: true }), station('c', 3, 0)],
     title: 'Pocket station ahead',
+  },
+  {
+    description:
+      'The line runs from A to D but stops only at its ends: B and C are passed without stopping. They are offered back in place, on the platforms the trains already run through.',
+    expected: {
+      endpoints: [],
+      line: ['a', 'b', 'c', 'd'],
+      sequence: ['a', 'b', 'c', 'd', 'c', 'b', 'a'],
+      skipped: ['b', 'c'],
+      stops: ['a', 'd'],
+    },
+    id: 'extend-skipped-stops',
+    kind: 'extend',
+    links: chain('a', 'b', 'c', 'd'),
+    stations: [station('a', 0, 0, served), station('b', 1, 0), station('c', 2, 0), station('d', 3, 0, served)],
+    title: 'Stations passed without stopping',
+  },
+  {
+    description:
+      'The line passes B without stopping and the corridor goes on past C: B is filled in and the far end grows to D in one go.',
+    expected: {
+      endpoints: [{ automatic: ['d'], fork: null, station: 'c' }],
+      line: ['a', 'b', 'c'],
+      sequence: ['a', 'b', 'c', 'd', 'c', 'b', 'a'],
+      skipped: ['b'],
+      stops: ['a', 'c'],
+    },
+    id: 'extend-skipped-stop-and-end',
+    kind: 'extend',
+    links: chain('a', 'b', 'c', 'd'),
+    stations: [station('a', 0, 0, served), station('b', 1, 0), station('c', 2, 0, served), station('d', 3, 0)],
+    title: 'A passed station and a growing end',
   },
 ]
 

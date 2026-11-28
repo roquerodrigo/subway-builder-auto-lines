@@ -118,6 +118,7 @@ export function extensionView(
     hasAction: endpoints.length > 0,
     lineStationIds,
     routeId: summary.id,
+    skippedStationIds: [],
   }
   const chainOf = (planEndpoint: PlanEndpoint, choices: ForkChoices): readonly string[] => {
     const chosen = planEndpoint.fork?.options.find((option) => option.terminusId === choices[planEndpoint.stationId])

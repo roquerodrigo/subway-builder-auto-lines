@@ -17,6 +17,7 @@ describe('planExtension, spec §12.2', () => {
       hasAction: true,
       lineStationIds: ['a', 'b'],
       routeId: 'route-1',
+      skippedStationIds: [],
     })
     expect(extensionSequence(network, route, plan, {})).toEqual({
       newTerminusIds: ['d'],

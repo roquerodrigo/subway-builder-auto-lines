@@ -73,6 +73,7 @@ describe('splice', () => {
       hasAction: true,
       lineStationIds: ['a', 'b'],
       routeId: 'route-1',
+      skippedStationIds: [],
     }
     const fixture = networkOf(spec)
     const route = routeOver(fixture.state, sequenceOf('a#1 b#1 a#1'))
