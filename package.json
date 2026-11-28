@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/live",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "install-mod": "npm run build && node scripts/install-mod.mjs",
@@ -17,13 +17,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "control": "node scripts/control.mjs"
+    "control": "node scripts/control.mjs",
+    "test:live": "vitest run --config vitest.live.config.ts"
   },
   "author": "Rodrigo Roque",
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@stylistic/eslint-plugin": "^6.0.1",
     "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitest/coverage-v8": "^5.1.1",

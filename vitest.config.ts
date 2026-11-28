@@ -27,6 +27,7 @@ export default defineConfig({
       },
     },
     environment: 'jsdom',
+    exclude: ['tests/live/**', 'node_modules/**'],
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     setupFiles: ['tests/setup.ts'],
   },
