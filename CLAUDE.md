@@ -56,7 +56,10 @@ bundle) and `SB_DEBUG_PORT` (CDP port, default `9222`).
   `node scripts/cdp-eval.mjs 'window.SubwayBuilderAPI.reloadMods(), "ok"'` reloads it in
   place (clears and replays hooks). Re-injecting `dist/index.js` over CDP duplicates hook
   subscriptions — quick UI checks only.
-- `npm run debug` force-kills every game instance and relaunches with DevTools and CDP.
+- `npm run debug` force-kills every game instance and relaunches with DevTools, CDP and the
+  game's agent-control server; `npm run control -- <tool> '<json>'` then starts games,
+  builds stations and track, steps the clock and reads state without the mouse
+  (docs/inspecting-the-game.md §0a). Test on fresh games, never on a player's save.
 
 > ### ⚠️ Quitting the game pops a blocking "save progress?" dialog — kill it, don't `quit`
 > A graceful quit leaves a hidden dialog and the next launch starts a **second** instance;

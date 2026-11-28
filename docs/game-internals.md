@@ -391,6 +391,43 @@ Confirm commits with `clampSchedule: true`; Discard calls `discardPreviewRoute`.
 
 ---
 
+## 11. Agent-control server
+
+The main process (`initControlServer`) starts an HTTP server on `127.0.0.1` when launched
+with `--control` or `SB_CONTROL` set, and writes `control.json` (`port`, `token`, `pid`,
+`version`) to the data dir. `/rpc` requests are relayed to the renderer bridge
+(`window.__sbControl` from the preload), which dispatches them to the registered tool set
+(`coreTools`, `observeTools`, `simTools`, `sessionTools`, `hintTools`, `buildTools`) and
+replies `{ ok, result | error }`. The first call disables achievements for the session.
+Other dev variables seen in the main process: `SB_AUTOLOAD_SAVE`, `SB_WINDOW_TILE`,
+`SB_TEST_UNOBTRUSIVE`, `SB_DEBUG_PORT`. Usage: inspecting-the-game.md §0a.
+
+---
+
+## Live confirmations (1.8.0, 2026-11-28)
+
+Driven through the agent-control server and the mod panel on fresh São Paulo games
+(easy mode, with and without yards), heavy-metro stations of two platforms, Auto Crossover
+on in the player's settings but `autoCrossovers: false` on every drawn piece:
+
+- `applyRouteStNodesChange` with an explicit closed sequence builds and times a new line
+  and an extension in one step, with no preview, no pause change and no toast; with
+  `clampSchedule: true` the commit took on a licensed install.
+- A single fabricated diagonal (`type: "scissors-crossover"`, constructed, own group, no
+  signal) lets trains reverse at both termini: the train cycled through every leg
+  repeatedly at ultrafast speed with no stuck or deadlock toast.
+- Store `setMoney` + `buyTrains` + `setMoney` raised cars and the cap (30 → 33 → 44) with
+  the balance unchanged.
+- A `trainSchedule` written with `setRoutes(…, false)` made the game spawn the period's
+  trains by itself once unpaused (non-yard save).
+- Station `maxCars` was 11 for a ~200 m station; the car target used it (3 × 11 = 33).
+- `getGameSessionId()` differs between two new games started without a restart, is
+  restored on load, and `storage.scoped()` reads and writes from panel event handlers
+  (`<data dir>/mod-data/auto-lines.json`).
+- After `onGameEnd` the panel button is re-registered for the next game and the next load.
+- Lines and fabricated crossovers survive save and reload undisrupted, every crossover
+  owned by its group.
+
 ## What changed since 1.6 (invalidates older notes)
 
 | Area | Before (1.4–1.6 notes) | 1.8.0 |
