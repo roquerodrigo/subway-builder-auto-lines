@@ -1,29 +1,32 @@
 # Auto Lines — functional specification
 
 The contract a rewrite of the mod must meet: every feature, rule, message and edge
-case the player can observe, the exact sequence of game calls behind each action,
-and the integrity guarantees that keep the player's save healthy. Architecture, file
-layout and naming are free.
+case the player can observe, the exact game calls behind each action, and the
+integrity guarantees that keep the player's save healthy. Architecture, file layout and
+naming are free.
 
-Companion documents, kept as-is by a rewrite (they hold knowledge that is expensive to
+**Target: Subway Builder 1.8.0** (released 2026-11-19). The current build of the mod was
+written against 1.4.x–1.6.0; everything here about the game was re-derived from the
+1.8.0 bundle (see [`game-internals.md`](game-internals.md)) by static reading. Facts that
+still need a live confirmation are listed in §12.5 and tagged **⟨Vn⟩** where they are used.
+
+Companion documents, kept by a rewrite (they hold knowledge that is expensive to
 rediscover; this spec references them instead of repeating them):
 
-- [`game-internals.md`](game-internals.md) — the reverse-engineered store, route,
-  track, crossover, train and UI internals.
-- [`inspecting-the-game.md`](inspecting-the-game.md) — how to drive the live game over
-  CDP to verify behavior.
+- [`game-internals.md`](game-internals.md) — the 1.8.0 store, route, track, crossover,
+  train, save and mod-API internals.
+- [`inspecting-the-game.md`](inspecting-the-game.md) — how to read the shipped bundle and
+  drive the live game over CDP.
 
 ## 0. How to read this document
 
 - **MUST / MUST NOT** are requirements. Everything else is description.
-- Each rule describes **today's behavior**. Where today's behavior is a suspected
-  defect or an open product choice, the rule carries a tag **⟨Dn⟩** pointing to §13,
-  which states the current behavior and the **rebuild default** to implement unless the
-  owner decides otherwise. A rebuild implements the rebuild default; nothing in §13 is
-  left open.
+- Rules describe what the rebuild does on 1.8.0. Where the current build behaves
+  differently — a defect, an open product choice, or a 1.4–1.6 mechanism that 1.8.0 broke
+  — the rule carries **⟨Dn⟩**, pointing to §13, which states the current behavior and the
+  **rebuild default**. A rebuild implements the rebuild default; nothing in §13 is open.
 - "Store" means `window.__subwayBuilder_storeCallbacks__.getState()`, always read
-  **fresh** at each use (the game mutates it between awaits). "API" means
-  `window.SubwayBuilderAPI`.
+  **fresh** at each use. "API" means `window.SubwayBuilderAPI`.
 - "Real line" = a route with `tempParentId == null`.
 - Iteration orders matter: wherever a rule says "in order", the order is the one stated,
   and it decides tie-breaks and option order.
@@ -32,120 +35,119 @@ rediscover; this spec references them instead of repeating them):
 
 ## 1. Product summary
 
-Auto Lines is a mod for **Subway Builder** (Electron; verified on 1.4.x–1.6.0) that
-automates building metro lines on track the player has already laid:
+Auto Lines is a mod for **Subway Builder** (Electron, single-player) that automates
+building metro lines on track the player has already laid:
 
 1. **Extend** an existing line outward along its corridor, both ends at once (F2).
 2. **Create** a line from a group of connected stations no line serves (F3).
-3. **Run** the line: trains, a time-of-day schedule and free rolling stock (F4).
-4. **Tune** that service city-wide (F5) and per line (F6).
+3. **Run** the line: a time-of-day schedule and free rolling stock (F4).
+4. **Tune** that service for the whole save (F5) and per line (F6).
 5. Keep the game's **line list sorted** by name (F7).
 
 Every line it touches MUST be a valid, closed, reversible route that survives a save
-reload, with no orphaned trains, ghost routes or unowned tracks — the game autosaves,
-so a broken intermediate state becomes permanent.
+reload. Everything the mod remembers belongs to **one save**: a new game starts from the
+defaults and never sees another game's settings (F5.4).
 
 ## 2. Glossary
 
 | Term | Meaning |
 |---|---|
 | **Line / route** | A store route. Closed loop: `stNodes[0].id === stNodes[last].id`. |
-| **Station** | `{ id, name, stNodeIds, routeIds, … }`; owns **two platforms** (`stNodeIds = [p1, p2]`, in that order). |
-| **Platform (stNode)** | `{ id, center: [lng, lat], trackIds: ["<uuid>@@1", "<uuid>@@2"] }`; one directional half of a station. |
+| **Station** | `{ id, name, stNodeIds, routeIds, noBoarding?, maxCars?, … }`. Owns **one or more platforms** (`stNodeIds`; their order carries no direction meaning). Yard berths are not in `stNodeIds`. |
+| **Platform (stNode)** | `{ id, center: [lng, lat], trackIds: [two track ids], buildType, isYard? }` — where two station tracks meet. |
+| **Pocket station** | A station with `noBoarding: true` (turnaround tracks, nobody boards). |
 | **Terminus** | A line end, laid with **one** platform so the train reverses there. Structurally: a line station with ≤ 1 neighbor inside the line (F2.3). |
-| **Plan endpoint** | A terminus that has something to offer in an Extend plan (gains a station or has a fork). A terminus with nothing to offer is not a plan endpoint. |
-| **Through-station** | An intermediate stop, laid with **both** platforms. |
+| **Plan endpoint** | A terminus that has something to offer in an Extend plan (gains a station or has a fork). |
+| **Through-station** | An intermediate stop, laid once in each direction (two entries in the sequence, normally on two platforms). |
 | **Orphan station** | `routeIds` absent or empty. |
 | **Orphan group** | A connected set of ≥ 2 orphan stations (F3.1). |
 | **Adjacent stations** | Stations whose platforms reach each other over track without crossing another station's platform (§4.3). |
 | **Corridor** | An ordered run of adjacent stations. |
 | **Fork** | A station with ≥ 2 ways onward that the player must choose between. |
-| **Crossover** | A reversible diagonal track joining a terminus' two platform tracks so trains can turn (§4.11). |
+| **Crossover** | A reversible diagonal track joining two platform tracks of a terminus so trains can turn (§4.11). |
 | **Cycle** | A line's round trip in seconds: `stComboTimings[last].departureTime`; 0 when the array is missing or empty ("untimed"). |
 | **Headway** | Minutes between trains in a demand period. |
 | **Demand period** | peak = `highDemand`, midday = `mediumDemand`, off-peak = `lowDemand`, night = `veryLowDemand`. |
-| **Temp route** | `tempParentId != null` — a preview/fragment, never a real line. |
+| **Temp route** | `tempParentId != null`: a redirect (`"<bullet> (temp)"`) or a yard put-in/pull-out (`yardDeadhead`). Owned by the game; never a real line. |
+| **Session** | One playthrough, identified by `API.gameState.getGameSessionId()`: a fresh UUID for every new game, written into every save of it and restored on load. |
 | **Line label** | `fullName` when it is a non-empty string, else `Line <bullet>` (`?` when no bullet) — rebuild ⟨D1⟩; today always `Line <bullet>`. |
-| **Station multiplicity** | For a route, count how many entries of `stNodes[0 … last-1]` (closing duplicate excluded) belong to each station. |
+| **Station multiplicity** | For a route, count how many entries of `stNodes[0 … last-1]` (closing duplicate excluded) belong to each station. A line the mod builds or extends shows `{1: 2, 2: N}`. |
 
 ## 3. Host integration
 
 ### 3.1 Bundle and load
 
-- One classic-script IIFE `index.js` beside `manifest.json` (§F10). React comes from
-  `API.utils.React` and MUST NOT be bundled; JSX compiles to that React's
-  `createElement`. Reading React MUST NOT throw at module init.
-- Startup order (MUST): (1) if `API` is missing → `console.error("[AutoLines]",
-  "SubwayBuilderAPI not found!")`, stop. (2) if the store handle or its `getState` is
-  missing → `[AutoLines] internal store not found — mod disabled.`, stop. (3) install
-  the orphan-track rescue (F9.6). (4) clamp the stored panel geometry (F1.4).
-  (5) register the panel (F1.2). (6) install the lifecycle hooks (F1.3). (7) log
-  `[AutoLines] mod loaded.`
+- One classic-script file `index.js` beside `manifest.json` (F10). The game runs it once
+  per renderer, at app boot, through `new Function` in strict mode at global scope; no
+  `import`. React comes from `API.utils.React` and MUST NOT be bundled; JSX compiles to
+  that React's `createElement`. Reading React MUST NOT throw at module init. API
+  namespaces are frozen (assigning to them throws).
+- The renderer is **not** reloaded between games started from the main menu, so module
+  state survives from one game into the next; only an escape-menu load or a save import
+  reloads the page. Nothing a game needs may live in module state across sessions (F5.4).
+- Startup order (MUST): (1) `API` missing → `console.error("[AutoLines]",
+  "SubwayBuilderAPI not found!")`, stop. (2) store handle or its `getState` missing →
+  `[AutoLines] internal store not found — mod disabled.`, stop. (3) capture
+  `storage = API.storage.scoped()` (it binds the mod id; plain `API.storage.*` calls made
+  later from UI code run outside the mod context and silently do nothing). (4) clamp the
+  stored panel geometry (F1.4). (5) register the panel (F1.3). (6) subscribe to the
+  lifecycle hooks (F1.3, F5.4). (7) log `[AutoLines] mod loaded.`
 - Every console message is prefixed `[AutoLines]`. Levels: `console.error` for the three
-  "disabled"/"not found" messages; `console.log` for `mod loaded.` and the orphan-track
-  adoption (only when N > 0); `console.warn("[AutoLines]", "<context>", error)` for every
-  swallowed error (contexts: `could not install the <name> hook:`, `provisionService`,
-  `ensureCarInventory`, `ensureTrainCapacity`, `applyLineService`, `saveServiceSettings`,
+  "disabled"/"not found" messages; `console.log` for `mod loaded.`; `console.warn
+  ("[AutoLines]", "<context>", error)` for every swallowed error (contexts: `could not
+  install the <name> hook:`, `provisionService`, `ensureCarInventory`,
+  `ensureTrainCapacity`, `applyLineService`, `saveServiceSettings`, `loadServiceSettings`,
   and `sortLines` in the rebuild ⟨D20⟩).
-- Re-running the bundle in the same renderer (re-injection, `reloadMods()`) MUST leave
-  exactly one button and one orphan-track wrapper.
 
 ### 3.2 Everything the mod calls
 
-Public API (`window.SubwayBuilderAPI`) — every member is feature-detected:
+Public API (`window.SubwayBuilderAPI`, version string `"1.0.0"`) — feature-detect every
+member:
 
 | Member | Used for |
 |---|---|
-| `utils.React` | The host React (hooks `useState/useEffect/useLayoutEffect/useMemo/useRef`). |
-| `ui.addFloatingPanel({ id, icon, tooltip, title, defaultWidth, defaultHeight, minWidth, minHeight, render })` | The window. `render` is mounted as a React component and unmounted on close. |
-| `ui.unregisterComponent("top-bar", id)` | Before every registration (may throw on first; ignore). |
-| `ui.showNotification(message, "success")` | Toasts. |
-| `hooks.onGameInit / onCityLoad / onMapReady (cb)` | Re-registration. Call each **as a method of `hooks`** (`hook.call(hooks, cb)`). |
-| `gameState.getRoutes()` | Route list for the pickers (filtered to real lines). |
-| `trains.getTrainType(id)` → `{ stats: { minCars, maxCars, carsPerCarSet, carCost } }` | Train-type limits; fallback in §11. |
-| `utils.getMap()` | The MapLibre/Mapbox-GL map instance for the overlay (F8). Fetch on every use. |
+| `utils.React` | The host React (`useState/useEffect/useLayoutEffect/useMemo/useRef`). |
+| `utils.getConstants().COORD_PRECISION` | Decimal places of track coordinates (default 6) for §4.1. |
+| `utils.getMap()` | The live maplibre-gl map for the overlay (F8); fetch on every use (replaced on city load). |
+| `ui.addFloatingPanel({ id, icon, tooltip, title, defaultWidth, defaultHeight, minWidth, minHeight, render })` | The window. Upserts by id; a second call replaces the component (and remounts it, closing an open panel). `render` receives `{ width, height }` (height = window height − 50) inside an `overflow-hidden p-2` box. |
+| `ui.showNotification(message, "success" \| "info" \| "warning" \| "error", title?)` | Toasts (default title "Mod Notification", 5 s). |
+| `hooks.onGameInit(cb)` | A **new** game is ready (never fires for a loaded save). Returns an unsubscribe function, like every hook. |
+| `hooks.onGameLoaded(cb(saveName))` | A save finished loading; replays immediately on subscription when a save is already loaded. |
+| `hooks.onGameEnd(cb)` | The player left the game (exit to menu, quit, escape-menu load before its reload). The game then **clears every mod's UI registrations**. |
+| `hooks.onCityLoad(cb(cityCode))` | City data loaded (new game and save load alike). During a save load the session id is not yet the saved one here. |
+| `gameState.getGameSessionId()` | The session id (F5.4). |
+| `gameState.getRoutes({ includeTempRoutes: false })` | Real lines for the pickers (temp routes are included by default). |
+| `trains.getTrainType(id)` → `{ stats: { minCars, defaultCars, maxCars, carsPerCarSet, carCost, tphLimit, carLength, … } }` | Train-type limits; fallback in §11. |
+| `storage.scoped()` → `{ get, set, delete, keys }` | Async per-mod persistence (one file per mod, shared by all saves; the mod partitions it by session, F5.4). |
+| `actions.setPause(paused)` | Only for the fallback build flow (§7.6). |
 
-Store fields read: `stations`, `stNodes`, `routes`, `tracks`, `trackGroups`,
-`trackGraph` (a `Map<coordKey, edge[]>`, edge `{ coordsString, … }`), `trains`,
-`ownedTrainCount`, `ownedCarsByType`, `money`, `previewRoute` (null outside a route
-edit, the game's own included), `timeConfig.elapsedSeconds`, and in the rebuild
-`cityCode` (an opaque string identifying the loaded city, stable across sessions) ⟨D2⟩.
+Store fields read: `stations`, `stNodes`, `routes`, `tracks`, `trackGroups`, `trackGraph`
+(`Map<key, edge[]>`, edge `{ coordsString, trackId, trackLength, trackIsReversed,
+trackIsCrossover, trackIsYard, … }`), `trains` (parked ones included), `ownedTrainCount`,
+`ownedCarsByType`, `money`, `previewRoute`, `trackEditSession`, `yardsEnabled`.
 
-The panel does **not** subscribe to the store: it re-reads the store only when it
-re-renders for its own reasons (tab change, selection, input, refresh). Changes the player
-makes in the game's UI show up after ↻, an action, a tab change or reopening the panel.
-
-Store actions called (signatures as the mod uses them):
+Store actions called:
 
 | Action | Effect relied on |
 |---|---|
-| `generateRoute({})` → route | Appends an empty route (letter bullet, random color) and returns it. |
-| `setRoutes(routes, regen)` | Replaces the array. `regen=false`: cheap write. `regen=true`: rebuilds geojsons and station↔route links. |
-| `deleteRoute(id)` | Removes a route **and its trains**. |
-| `setPreviewRoute(route \| null)` | Opens (copy of a route) / closes the edit preview. |
-| `setManualRouteOrdering(false)` | Lets the game order added platforms itself. The mod never restores it (it has no getter); it is the game's edit-mode ordering flag. |
-| `clearPendingStNodeChanges()` | Empties the pending-change queue. |
-| `changePreviewRoute({ stNodeId, action: "add" })` | Queues one platform. |
-| `await batchPreviewRouteUpdates()` | Applies the queue: orders, paths and times the preview; throws `No valid path found between station tracks` when it can't. |
-| `confirmRouteChange()` | Commits the preview into the route (may silently no-op). Updates the stations' `routeIds`. The route keeps whatever `trainSchedule`/`carsPerTrain` the game gives a new route; the mod never depends on those defaults. |
-| `setTracks({ newTracks, newTrackGroups?, regenStations: false, regenRoutesWithTrackIDs: [] })` | Replaces tracks (and groups), rebuilds `trackGraph`, keeps platform ids. |
-| `updateRouteProperty(routeId, key, value)` | Sets `carsPerTrain` / `trainSchedule`; the game recomputes timings synchronously. |
-| `buyTrains(count, type)` | `+count` to `ownedCarsByType[type]` **and** `ownedTrainCount`; charges `count × carCost`; refuses when unaffordable. |
-| `setMoney(amount)` | Sets the balance. |
+| `generateRoute({ customBullet, customColor, customShape })` → route | Appends an empty real route and returns it. `customBullet` is honored only together with `customColor`. `carsPerTrain` = the type's `defaultCars ?? minCars`; no schedule. |
+| `applyRouteStNodesChange(routeId, stNodes, { clampSchedule: true, dryRun? })` → `{ success, scheduleClamped? }` | Rebuilds the route over the given **closed** sequence of platform objects (paths, timings, train re-anchoring), clamps its schedule to its trains-per-hour limit, commits with `setRoutes(…, true)`. `dryRun` validates without committing. On failure: a red "Can't confirm route change" toast and `{ success: false }`. Behind a licence gate that returns `{ success: true }` without committing — always read back. |
+| `setRoutes(routes, regen)` | Replaces the routes array; always relinks `station.routeIds`, track usage and fires `onScheduleChange` for schedule changes; drops temp routes whose parent is gone; `regen` only rebuilds route geojsons. |
+| `deleteRoute(id)` | Removes a route and its temp children (and their trains). It does **not** remove the route's own trains — used only on the mod's own brand-new, train-less route. |
+| `setTracks({ newTracks, newTrackGroups?, regenRoutesWithTrackIDs: [], regenStations: false })` | Replaces tracks (and groups; omitted → kept), re-derives platforms (ids kept by coordinate), track graph, signals, costs. |
+| `buyTrains(count, type)` | `+count` to `ownedCarsByType[type]` **and** `ownedTrainCount`; charges `count × carCost` (refused when unaffordable, even in sandbox); records a `trainPurchase` expense. |
+| `setMoney(amount)` (store, synchronous) | Sets the balance. The public `actions.setMoney` is deferred to a microtask and MUST NOT be used for F4.5. |
 | `setOwnedTrainCount(n)` | Sets the global train cap. |
-| `spawnTrainAtStation(routeId, index)` / `generateTrain(routeId)` | Spawns one train. The mod passes an index into the route's `stNodes` sequence (the game names the parameter `stationIndex`); `generateTrain` spawns at index 0. May throw on a platform conflict. |
-| `setTrains(trains)` | Replaces the train list. |
-| `loadSave(save)` | The game's save loader, invoked through the store object; the mod wraps it (F9.6). |
 
 UI-context action (not in the store): `setUserAction("draw-line-track" | "none")`,
-reached through the React fiber tree (F9.5).
+reached through the React fiber tree — only for the fallback build flow (F9.5, §7.6).
 
 ### 3.3 Styling
 
 The game serves a pre-built Tailwind stylesheet: only classes the game itself uses
 exist. Geometry (sizes, offsets) MUST be inline styles; colors use game tokens
 (`bg-primary`, `bg-primary/5|10|20`, `text-primary-foreground`, `text-muted-foreground`,
-`border-border`). Verified-present classes are listed in game-internals §9.
+`border-border`). Verify any other class live (game-internals §10).
 
 ---
 
@@ -155,27 +157,32 @@ All planning is a **pure read** of one store snapshot. Fixed constants are in §
 
 ### 4.1 Coordinate key
 
-`trackGraph` keys are strings built from a coordinate with JS default number→string
-conversion. Two formats exist: **prefixed** `"S" + lng + lat` and **dashed**
-`lng + "-" + lat`. Detection: for each format in that order, test `trackGraph.has(key)`
-for the `center` of the first ≤ 8 platforms of `store.stNodes`; the first format with a
-hit wins; no hit (or no graph) → prefixed. Detect once per snapshot.
+`trackGraph` keys are built by the game's `strCoords`: round `[lng, lat]` to `P` decimals
+(`P = API.utils.getConstants().COORD_PRECISION`, default 6; `round(x × 10^P) / 10^P`),
+then `(lat < 0 ? "S" : "") + lng + "-" + |lat|` with JS default number→string conversion.
+(The "two formats" of older notes are the two hemispheres.) Platform centers already carry
+rounded coordinates. As a safeguard, if none of the first ≤ 8 platforms' keys is in the
+graph, log a warning; planning then finds no adjacency and offers nothing.
 
 ### 4.2 Station index
 
 From the snapshot: platform by id; platform by coordinate key (a later platform with the
 same key overwrites); station by id; station of each platform (from `stNodeIds`).
 Station **position** = mean of its platforms' centers. Station **name** = `name`, or
-`?` when the station is unknown.
+`?` when the station is unknown. Pocket stations (`noBoarding`) are indexed but excluded
+from planning (F2.3, F3.1) ⟨D28⟩.
 
 ### 4.3 Platform adjacency
 
 `adjacentPlatforms(p)`: BFS over coordinate keys starting at `key(p.center)`, following
-`trackGraph.get(key)` edges **in stored order and in stored direction** (the graph holds
-a reverse edge only for reversable tracks) to `edge.coordsString`, never revisiting a
-key. A reached key that is the center of a platform other than `p` is **recorded and not
-expanded**; any other key is expanded. Result: recorded platform ids, de-duplicated, in
-discovery order. (The station's own other platform can be recorded; callers drop it.)
+`trackGraph.get(key)` edges **in stored order and in stored direction** (the graph holds a
+reverse edge only for reversable tracks, and only constructed, non-yard tracks) to
+`edge.coordsString`, never revisiting a key. A reached key that is the center of a
+platform other than `p` is **recorded and not expanded**; any other key is expanded.
+Result: recorded platform ids, de-duplicated, in discovery order.
+
+`forward(p, S)` = the first platform of station `S` in `adjacentPlatforms(p)` order, or
+none.
 
 ### 4.4 Neighbor stations and the facing platform
 
@@ -244,17 +251,18 @@ root-adjacent → leaf (root excluded). Output order = leaf discovery order.
 
 ### 4.11 Terminus crossover (fabrication rule)
 
-`crossover(terminus T, neighbor N)` → `{ track, group }` or none:
+`crossover(T, N, k)` → `{ track, group }` or none, for terminus station `T`, its neighbor
+`N` on the line, and `k` = the platform of `T` the line uses there:
 1. None if T or N is unknown, or N's **first** platform is unknown. Reference point =
    that platform's center.
-2. For each platform of T in order: its tracks = its `trackIds` found in `store.tracks`
-   (both `@@1` and `@@2` halves); skip a platform with none. Collect both endpoints of
-   every half; pick the endpoint **farthest** from the reference point (§4.5). Remember
-   `startElevation` and `trackType` of the platform's first half (the first of its
-   `trackIds` that exists in `store.tracks`).
-3. None if fewer than 2 platforms produced a point, or the two points are identical.
-4. None if `trackGraph.get(key(p1))` already has an edge with `coordsString = key(p2)`
-   (already linked; one direction checked).
+2. `other` = among T's platforms other than `k`, the one whose center is nearest `k`'s
+   center (ties: `stNodeIds` order). None when T has no other platform.
+3. For `k` and `other`: their tracks = the platform's `trackIds` found in `store.tracks`;
+   none if either has none. Collect both endpoints of every such track; pick the endpoint
+   **farthest** from the reference point (§4.5). Remember `startElevation` and `trackType`
+   of the platform's first track (the first of its `trackIds` present in `store.tracks`).
+4. None if the two points are identical, or if `trackGraph.get(key(p1))` already has an
+   edge with `coordsString = key(p2)` (already linked; one direction checked).
 5. Track: `{ id: crypto.randomUUID() (fallback "xover-<ms>-<n>"), coords: [p1, p2],
    type: "scissors-crossover", buildType: "constructed", displayType: "constructed",
    reversable: true, interactable: false, length: max(1, distance(p1, p2)),
@@ -262,13 +270,13 @@ root-adjacent → leaf (root excluded). Output order = leaf discovery order.
    "heavy-metro", waterIntersectionPercentage: 0, createdAt: Date.now() }`.
 6. Group (owner): `{ id: uuid (fallback "track-group-<ms>-<n>"), trackIds: [track.id],
    centerLine: [first coord, last coord], trackLanesType: "parallel",
-   trackType: track.trackType, type: track.type }`.
+   trackType: track.trackType, type: "scissors-crossover" }`.
 
 Injection of a batch: drop "none"s; if nothing is left or `setTracks` is missing, do
 nothing; else one `setTracks` with `newTracks = tracks + all diagonals`,
-`newTrackGroups = trackGroups + all groups` (**only** when the store has a
-`trackGroups` array — passing a list built from nothing would wipe the game's groups),
-`regenStations: false`, `regenRoutesWithTrackIDs: []`.
+`newTrackGroups = trackGroups + all groups` (only when the store has a `trackGroups`
+array), `regenStations: false`, `regenRoutesWithTrackIDs: []`. The game creates no signal
+for such a diagonal ⟨V2⟩.
 
 ---
 
@@ -280,21 +288,25 @@ nothing; else one `setTracks` with `newTracks = tracks + all diagonals`,
 `<div title="Auto Lines">`), icon `Waypoints`, tooltip and title **Auto Lines**.
 
 **F1.2 Window.** `addFloatingPanel` with id `autolines`, default 500 × 700, minimum
-320 × 380. The map MUST stay pannable/zoomable with the panel open; `addToolbarPanel`
-MUST NOT be used (its full-screen backdrop swallows map input). Registration always
-unregisters `("top-bar", "autolines")` first, ignoring errors. If `addFloatingPanel` or
-React is missing: `[AutoLines] api.ui.addFloatingPanel / React unavailable — mod
-disabled.` and no registration.
+320 × 380. The map MUST stay pannable/zoomable with the panel open (the floating window
+captures input only on its own rectangle); `addToolbarPanel` MUST NOT be used (its
+full-screen backdrop swallows map input). The panel root fills the height it is given and
+scrolls its own content area (the game's box around it does not scroll). If
+`addFloatingPanel` or React is missing: `[AutoLines] api.ui.addFloatingPanel / React
+unavailable — mod disabled.` and no registration.
 
-**F1.3 Survives city load.** Register at startup **and** in each of `onGameInit`,
-`onCityLoad`, `onMapReady` (the game wipes the top bar while loading a city). Each hook
-callback re-registers, then re-runs the geometry clamp (F1.4). A missing hook is skipped
-silently; a hook whose installation throws logs
-`[AutoLines] could not install the <name> hook: <error>`.
+**F1.3 Registration lifecycle** ⟨V6⟩. Registration upserts by id, and the game clears every
+mod's UI on `onGameEnd`. So: register at startup and in `onGameInit`, `onGameLoaded` and
+`onCityLoad`, but only when not already registered since the last `onGameEnd` (keep a
+flag, cleared in `onGameEnd`) — registering again replaces the component and would close
+an open panel. Each of those hooks also re-runs the stored geometry clamp (F1.4) when the
+panel is closed. Hook subscriptions are made once per app start (they survive game ends);
+a hook whose subscription throws logs `[AutoLines] could not install the <name> hook:
+<error>`; a missing hook is skipped.
 
 **F1.4 Always reachable.** The game persists the window in
 `localStorage["floating-panel-autolines"]` as `{ "x", "y", "width", "height" }` (numbers,
-px). Margin 8 px.
+px), writes it only while the panel is open and never clamps it when reading. Margin 8 px.
 - *Stored clamp* (startup and every lifecycle hook): read and parse; skip on any error,
   or when `x`/`y` are not numbers. width/height default to 500/700 when missing.
   `x ∈ [8, max(8, innerWidth − width − 8)]`, `y ∈ [8, max(8, innerHeight − height − 8)]`.
@@ -316,7 +328,7 @@ px). Margin 8 px.
    (`opacity-50` and inert when disabled).
 
 **F1.6 Panel state.** Initial tab **Extend**; selection none; all choices empty; no color
-override; no success screen; status empty; not busy; settings loaded from F5.5; no
+override; no success screen; status empty; not busy; the bound save's settings (F5.4); no
 per-line draft. Switching to a **different** tab resets selection, both fork-choice maps,
 color override, success screen, status and draft ⟨D8⟩. Selecting the current tab does
 nothing.
@@ -334,7 +346,7 @@ nothing.
 current tab against the live store (lines, groups, plans, previews, colors). Disabled
 while busy. Today it keeps both fork-choice maps and the per-line draft; an Extend choice
 then points at an option of the previous plan (its select shows no match while the old
-option's platforms would still be applied) ⟨D19⟩.
+option's stations would still be applied) ⟨D19⟩.
 
 **F1.8a Choice state.** Extend fork choices are keyed by the **plan endpoint's station id**
 (the terminus being extended), New-line choices by the **junction station id**. Choosing
@@ -343,8 +355,8 @@ another group clears the New-line choices, the color override, the success scree
 status; choosing another line in Per line clears the draft and the status. A fork choice
 never clears the status.
 
-**F1.9 Housekeeping.** On mount, on every tab change and on every refresh (reload or after
-an action), purge orphaned trains (§7.4).
+**F1.9 Housekeeping.** None: the game removes orphaned trains and empty temp routes by
+itself, and the mod MUST NOT ⟨D21⟩.
 
 **F1.10 Busy.** While Extend or Create runs: busy = true, action button disabled, ↻
 disabled. Tabs, pickers and fork selects stay interactive today ⟨D8⟩. Create waits two
@@ -355,7 +367,7 @@ lost with the unmounted panel).
 ### F2 — Extend a line
 
 **F2.1 Picker.** A native select of the **growable** lines: real lines from
-`API.gameState.getRoutes()`, in that order, kept when their plan (F2.3) has an action.
+`API.gameState.getRoutes({ includeTempRoutes: false })`, in that order, kept when their plan (F2.3) has an action.
 One station index is shared across all of them. Label `Line <bullet>` (`?` when no
 bullet) ⟨D1⟩. Recomputed on entering the tab and on every refresh only.
 Empty states (no select shown): city has no real lines → `No lines in this city.`;
@@ -379,50 +391,45 @@ otherwise → `No line can be extended right now.`
   background `rgba(127,127,127,.14)` with rounded corners, and a `New` tag (bold, 9 px, line
   color, left margin). Line color = route `color`, fallback `#3b82f6`.
 
-**F2.3 Planning** (per line; pure):
-- *Line platforms* = ids in `route.stNodes`; *line stations* as in F2.2.
+**F2.3 Planning** (per line; pure; station level):
+- *Line stations* as in F2.2.
 - *Endpoints*: each line station, in order, with `|neighborsWithin(s, line stations)|
   ≤ 1`, that exists in the index.
-- Each endpoint is walked independently with its own `visited` = line stations ⟨D5⟩:
-  - `inward` = the first of the station's platforms that is a line platform.
-  - *Candidates from `c`*: entries of `neighbors(c)` not in `visited`, **minus** any
-    candidate `x` such that some key of `neighbors(x)` other than `c` is in `visited`
-    (taking `x` would fold the line back over a triangle or loop). Detour and bend-back
-    filters (§4.7–4.8) are **not** applied in Extend. Candidates are not restricted to
-    orphans: stations of other lines can be absorbed ⟨D3⟩.
-  - 0 candidates → stop. ≥ 2 → **fork** at `c` (F2.4), stop. Exactly 1 (`x` with facing
-    platform `f`):
-    1. add `c`'s platforms that are neither `inward` nor line platforms (`c` becomes a
-       through-station; for the original terminus this adds its second platform);
-    2. add `f` (the new end stays single-platform);
-    3. record `x` (name and id), add `x` to `visited`, `inward = f`, `c = x`; repeat.
-    No length cap.
+- Endpoints are walked in order with one shared `visited`, initially the line stations;
+  after an endpoint is planned, its automatic stations and every station of its fork
+  options are added to `visited` for the endpoints after it ⟨D5⟩:
+  - *Candidates from `c`*: keys of `neighbors(c)` that are not in `visited` and not pocket
+    stations ⟨D28⟩, **minus** any candidate `x` such that some key of `neighbors(x)` other
+    than `c` is in `visited` (taking `x` would fold the line back over a triangle or
+    loop). Detour and bend-back filters (§4.7–4.8) are **not** applied in Extend.
+    Candidates are not restricted to orphans: stations of other lines can be absorbed
+    ⟨D3⟩.
+  - 0 candidates → stop. ≥ 2 → **fork** at `c` (F2.4), stop. Exactly 1 (`x`): record `x`
+    as an automatic station, add it to `visited`, `c = x`; repeat. No length cap.
   - An endpoint is part of the plan only if it gained at least one station or has a fork.
 - *Has action* ⇔ some endpoint gained a station or has a fork.
-- *Platforms to add*: endpoints in order; for each, its automatic platforms, then the
-  chosen branch's platforms; de-duplicated keeping the first occurrence.
+- *Chain* of an endpoint for given choices = its automatic stations, then the chosen
+  branch's stations. The closed sequence the plan produces is the splice of §7.3 applied
+  to the route for every endpoint with a non-empty chain ⟨D6⟩.
 
-**F2.4 Forks.** Branches = `leafPaths(c, s ↦ candidates(s), visited)` with the
-endpoint's final `visited` (branch stations are not added to it), no fold test. Each
-branch → an option `{ terminus name and id, station ids (fork-adjacent → terminus),
-platforms }` where platforms are built by walking the branch from `c` with
-`inward` as at the fork: for each next station, add the current station's platforms that
-are neither `inward` nor line platforms, then the next station's platform facing the
-current one (from `neighbors(current)`), then advance. A fork with no options is dropped.
-Branch count is unbounded ⟨D16⟩.
+**F2.4 Forks.** Branches = `leafPaths(c, s ↦ candidates(s), visited)` with the endpoint's
+`visited` at the fork, no fold test. Each branch → an option `{ terminus name and id,
+station ids (fork-adjacent → terminus) }`, identified by its terminus station id ⟨D12⟩. A
+fork with no options is dropped. Branch count is unbounded ⟨D16⟩.
 
 UI: one picker per forked endpoint, in endpoint order, below the station list: label
 `Fork after <fork station name>:` in `#f0c040` (text-xs), a select with `— Don't extend —`
-(value empty, default) then `→ <terminus name>` per option in option order ⟨D12⟩.
-Option values are positions in the option list ⟨D12⟩. Choosing updates the list and the
-map at once. `— Don't extend —` keeps the automatic
-chain up to the fork.
+(value empty, default) then `→ <terminus name>` per option in option order. Choosing
+updates the list and the map at once. `— Don't extend —` keeps the automatic chain up to
+the fork.
 
 **F2.5 Apply.** Action button **Extend**, enabled when not busy and the plan has an
 action. Pipeline P1 (§6). Messages:
 
 | Outcome | Status | Toast |
 |---|---|---|
+| Refused: the player has a route or track edit open ⟨D7⟩ | `Finish or discard your route or track edit first.` | — |
+| The network changed since the plan was shown ⟨D12⟩ | `The network changed — check the plan and try again.` | — |
 | Nothing to add (fork left unresolved, no automatic stations) | `Pick a branch at the fork.` | — |
 | Committed and grew | `Line extended` | `Line extended!` |
 | Did not grow | `Could not extend.` | — |
@@ -447,7 +454,8 @@ the one applied ⟨D12⟩.
 **F3.1 Group discovery** (today: on every render of the tab; rebuild: once per tab entry
 and refresh — see §13 non-functional. Either way the preview and its random color are
 recomputed only on the triggers in F3.5):
-- Orphans = stations with absent or empty `routeIds`, in `store.stations` order.
+- Orphans = stations with absent or empty `routeIds` that are not pocket stations ⟨D28⟩,
+  in `store.stations` order.
 - Groups = connected components over `neighborsWithin(s, orphans)` (plain adjacency, no
   detour filter), BFS from each unvisited orphan in order; keep components of ≥ 2.
   Component order = BFS discovery order.
@@ -528,6 +536,7 @@ path has ≥ 2 stations. Pipeline P2 (§6). Status `Creating…` during the run.
 
 | Outcome | UI |
 |---|---|
+| Refused (route/track edit open ⟨D7⟩, or the network changed ⟨D12⟩) | the P1 statuses of F2.5 |
 | Created | toast `Line created!`; status cleared; success screen; fork choices and color override cleared |
 | Not created | status `Could not create the line.` |
 | Exception | status `Error: <message>` |
@@ -544,57 +553,62 @@ the refresh.
 
 ### F4 — Automatic service
 
-Pipeline P3 (§6), run after a successful create/extend and by F5.3/F6.4.
+Pipeline P3 (§6), run after a successful create/extend and by F5.3/F6.4. The game spawns
+and withdraws trains by itself to follow a route's schedule while the game runs; the mod
+only writes the schedule and makes sure the stock exists ⟨D4⟩ ⟨V4⟩.
 
 **F4.1 Gates.** Nothing happens when **Auto trains** is off, when the route is not in the
-store, or when its cycle ≤ 0. Any exception is logged
-(`[AutoLines] provisionService <error>`) and swallowed; it never fails the action that
-called it.
+store, or when its cycle ≤ 0. Any exception is logged (`provisionService`) and swallowed;
+it never fails the action that called it.
 
-**F4.2 Service** = the route's own service (F6) if any, else the city-wide settings.
+**F4.2 Service** = the route's own service (F6) if any, else the save-wide settings.
 
-**F4.3 Train length** = `clamp(service.carsPerTrain, minCars, maxCars)` of the route's
-train type (missing `trainType` → `heavy-metro`; a bound that is missing or ≤ 0 is not
-applied). Train-type stats: the object `getTrainType(type).stats` as returned; the §11
-fallback object replaces it only when the API is missing, throws or returns no `stats`.
-Individual missing fields are treated as 0 / falsy and fall back where each rule says. Written with
-`updateRouteProperty(id, "carsPerTrain", n)` only when it differs. This MUST precede the
-schedule: a longer train dwells longer, so the game recomputes the cycle. The cycle is read
-back afterwards; if that reads 0, the pre-length cycle is used.
+**F4.3 Train length.** Type stats: the object `getTrainType(type).stats` (missing
+`trainType` → `heavy-metro`); the §11 fallback replaces it only when the API is missing,
+throws or returns no `stats`; a missing field counts as 0. Allowed maximum =
+`maxCars`, further limited by the smallest `maxCars` of the route's stations that define
+one ⟨D27⟩. Length = the service's cars clamped to `[minCars, allowed maximum]` (a bound
+that is 0 is not applied), then lowered to a multiple of `carsPerCarSet` when that is
+> 1 (not below `minCars`). Changing the length does not change the cycle (the game only
+re-times a route when its stops or tracks change).
 
-**F4.4 Schedule.** `count(h) = max(1, round(cycle / (max(1, h) × 60)))`;
-`high = count(peak)`, `medium = min(high, count(midday))`, `low = min(medium,
-count(offPeak))`, `veryLow = min(low, count(night))` (so `high ≥ medium ≥ low ≥ veryLow`
-always holds). Written with `updateRouteProperty(id, "trainSchedule", {highDemand,
-mediumDemand, lowDemand, veryLowDemand})`.
+**F4.4 Schedule.** `count(h) = max(1, ceil(cycle / (max(1, h) × 60)))` ⟨D23⟩;
+`cap = floor(tphLimit × cycle / 3600)` when `tphLimit > 0`, else unbounded, and each count
+is lowered to `max(1, cap)` ⟨D24⟩; then `high = count(peak)`, `medium = min(high,
+count(midday))`, `low = min(medium, count(offPeak))`, `veryLow = min(low, count(night))`.
+When the route is in timetable mode (`timetableSchedule.mode === "timetable"`), also set
+each period's `headwaySeconds` from the matching headway × 60 — `am-peak`, `pm-peak` →
+peak; `midday` → midday; `early-morning`, `early-night` → off-peak; `night` → night;
+any other id → off-peak ⟨D26⟩.
 
-**F4.5 Free cars.** Type T = route type (default `heavy-metro`); stats from the API
-(fallback §11); `carSet = carsPerCarSet || 5`.
-`need = ceil(max over periods of Σ_{routes r of type T} schedule_r[period] × cars_r)`
-over **all** store routes (temp routes included) whose `trainType ?? "heavy-metro"` is
-T, where
-`cars_r = maxCars` for this route (falling back to its `carsPerTrain ?? carSet` when
-`maxCars` is 0) and `carsPerTrain ?? carSet` for the others; night uses
-`veryLowDemand ?? lowDemand`; a route without a schedule counts 0.
+**F4.5 Write.** One `setRoutes(routes', false)` where `routes'` is the fresh routes array
+with this route replaced by `{ …route, carsPerTrain, trainSchedule, timetableSchedule? }`
+⟨D27⟩.
+
+**F4.6 Free cars.** Type T; `carSet = carsPerCarSet || 1`; `cars_r` = this route's allowed
+maximum (F4.3) for this route, `carsPerTrain || carSet` for the others.
+- Without yards: `need = ceil(max over periods of Σ_{store routes r of type T} schedule_r
+  [period] × cars_r)` (temp routes included; night = `veryLowDemand ?? lowDemand`; no
+  schedule counts 0).
+- With `yardsEnabled`: `need = ceil(Σ_{real routes r of type T} max-period count_r ×
+  cars_r)` ⟨D25⟩.
 `have = ownedCarsByType[T] || 0`. If `need > have`, `δ = need − have`:
-- with `buyTrains`: `m = money`; `setMoney(m + δ × (carCost || 2 700 000) + 1)`;
-  `buyTrains(δ, T)`; **always** (even if it throws) `setMoney(m)`;
-- without it: if `ownedTrainCount < have + δ`, `setOwnedTrainCount(have + δ)`.
-Errors logged as `ensureCarInventory`.
+`m = money`; store `setMoney(m + δ × (carCost || 2 700 000) + 1)`; `buyTrains(δ, T)`;
+**always** (even if it throws) store `setMoney(m)` ⟨V3⟩. The purchase still appears as a
+`trainPurchase` expense in the game's finances ⟨D29⟩. Errors logged as
+`ensureCarInventory`.
 
-**F4.6 Free fleet cap.** `required = max(|store.trains|, ceil(max over periods of
-Σ_{all routes, temp included} schedule[period]))` (night = `veryLowDemand ?? lowDemand`,
-no schedule counts 0); if `ownedTrainCount < required`,
-`setOwnedTrainCount(required)`. Never lowers it. Errors logged as `ensureTrainCapacity`.
+**F4.7 Free fleet cap.** `required = max(|store.trains|, ceil(max over periods of Σ_{store
+routes} schedule[period]))` (with yards: `Σ_{real routes} max-period count`); if
+`ownedTrainCount < required`, `setOwnedTrainCount(required)`. Never lowers it. Errors
+logged as `ensureTrainCapacity`.
 
-**F4.7 Spawn now.** Period from `timeConfig.elapsedSeconds` (missing → 0):
-`hour = floor((s mod 86 400) / 3600)`; table in §11. `want = schedule[period] ||
-lowDemand`; `n = max(1, |route.stNodes|)` (route as read before spawning). For
-`i = 0 … want−1`: stop when `|store.trains| ≥ ownedTrainCount`; spawn at platform index
-`floor(i × n / want) mod n` with `spawnTrainAtStation`, else `generateTrain`; a throw is
-skipped ⟨D4⟩. The game auto-spawns to the schedule as periods change while unpaused.
+**F4.8 Yards.** When `yardsEnabled` and the route has neither `yardId` nor a non-empty
+`yardAssignments`, the game runs no train on it. The mod does not assign yards; the
+calling action adds `<label> has no yard — assign one in the line panel for its trains to
+run.` to its status ⟨D25⟩.
 
-### F5 — City-wide settings (Settings tab)
+### F5 — Service settings (Settings tab, per save)
 
 **F5.1 Controls**, top to bottom:
 1. Toggle **Auto trains** + note (on/off texts in §8).
@@ -619,14 +633,20 @@ text is held without reporting. Leaving the field restores the last reported val
 external value change replaces the text.
 
 **F5.2 Saving.** Every reported change saves immediately (sanitized, F5.5) and then runs
-F7. **Reset to defaults** saves the defaults (including clearing all per-line services)
+F7. **Reset to defaults** saves the defaults for this save (clearing its per-line services)
 without confirmation, then runs F7.
 
 **F5.3 Apply to every line.** Action button **Apply to every line**, enabled when not busy,
 Auto trains is on and the city has real lines. Pipeline P4. Status `Applied to 1 line` or
 `Applied to <N> lines` (N = real lines in the store, untimed ones included). Then refresh.
 
-**F5.4 Persistence.** `localStorage["autolines-service-settings"]` ⟨D2⟩:
+**F5.4 Persistence — per save** ⟨D2⟩ ⟨V5⟩.
+- *Where*: the API's per-mod storage, through the `storage = API.storage.scoped()` handle
+  captured at startup. Keys:
+  - `session:<sessionId>` → the settings object below;
+  - `sessions` → `{ "<sessionId>": <last used, epoch ms> }`; when it holds more than 100
+    sessions, the least recently used are deleted together with their `session:` keys.
+- *Shape*:
 
 ```json
 {
@@ -640,30 +660,46 @@ Auto trains is on and the city has real lines. Pipeline P4. Status `Applied to 1
 }
 ```
 
+- *Binding*: `bind()` reads `sessionId = API.gameState.getGameSessionId()`; null → stay
+  unbound. If it differs from the bound id: the in-memory settings become the defaults,
+  then `storage.get("session:" + sessionId)` replaces them (sanitized) when present, and
+  the `sessions` index is touched. Called from `onGameInit` (new game: nothing is found,
+  so the defaults apply) and `onGameLoaded` (save: the restored id), and lazily before any
+  read or write whose current session id differs from the bound one. **Never** bind in
+  `onCityLoad` (during a load it still carries a throwaway id).
+- `onGameEnd`: finish the pending write, then unbind and drop the in-memory settings.
+- Every change is written to `session:<bound id>` right away (fire and forget; failures
+  logged as `saveServiceSettings`; read failures as `loadServiceSettings`, then defaults).
+- While unbound or loading, the Settings and Per-line tabs show `Loading this save's
+  settings…` in place of their content and every action button is disabled.
+- A new game therefore never sees another game's settings, and the legacy
+  `localStorage["autolines-service-settings"]` of older builds is never read.
+- Limits (game behavior): "Save as" and autosaves of one playthrough share its session id,
+  so they share the settings; a save written by a game version without session ids gets a
+  new id on every load until it is saved again.
+
 **F5.5 Sanitizing** (on read, and on every save):
 - Not an object → all defaults.
 - Booleans: kept only if boolean, else default.
 - A number field: kept only if a finite number, then rounded and clamped (cars 1–15,
   headways 1–240), else default (for per-line values the default is the sanitized
-  city-wide value).
+  save-wide value).
 - `serviceByRoute`: not an object → `{}`; entries with an empty key or a non-object value
   dropped.
-- Read failures (missing, unparsable, storage blocked) → defaults; write failures logged
-  (`saveServiceSettings`) and ignored. Settings are read once and cached in memory.
 
 ### F6 — Per-line service (Per line tab)
 
-**F6.1 Picker.** All real lines from `API.gameState.getRoutes()`, label `Line <bullet>`
+**F6.1 Picker.** All real lines from `API.gameState.getRoutes({ includeTempRoutes: false })`, label `Line <bullet>`
 ⟨D1⟩. Empty: `No lines in this city.` Changing the line clears the draft and the status.
 
 **F6.2 Fields.** **Cars per train** (1–15) and the four headways (1–240, `min`), showing
-the draft if any, else the line's configured service (own, else city-wide). Every
+the draft if any, else the line's configured service (own, else save-wide). Every
 reported change replaces the draft. A draft exists after any reported change, even back
 to the same value ⟨D9⟩.
 
 **F6.3 Notes** (below the fields):
 - `This line runs on its own service — it keeps it when the line is extended.` or
-  `This line follows the city-wide settings.`
+  `This line follows the save-wide settings.`
 - `Today it runs <c>-car trains every <p> / <m> / <o> / <n> min — a period is served by
   whole trains over the round trip, so it lands near the figure asked for.` where
   `c = route.carsPerTrain ?? configured cars` and each headway =
@@ -714,52 +750,50 @@ sorts it; lines sharing a color stay grouped.
 
 ### F9 — Integrity and safety
 
-Each guarantee exists because the failure was observed live.
-
 **F9.1 Crossovers.** Before any build, fabricate and inject the terminus crossovers (§4.11)
-at every new terminus. Injected crossovers stay even if the build later fails (they are
-harmless and reused; injection is a no-op where one exists). Every fabricated track MUST
-be written together with its owning group — otherwise the next save load deletes the
-track and every route over it.
+at every new terminus. The game never places a crossover while a route is built (its "Auto
+Crossover" setting ships off and only acts while drawing track), and a terminus without a
+turnaround path fails to build. Injected crossovers stay even if the build later fails
+(injection is a no-op where one exists). Every fabricated track MUST be written together
+with its owning group.
 
-**F9.2 Build through the game's preview, one platform at a time** (§7.1). Never batch the
-additions (the game's ordering fails on a batch, and an empty route only bootstraps
-incrementally). Always verify a commit by reading the route back.
+**F9.2 Build by explicit sequence** ⟨V1⟩ (§7.2, §7.3) through `applyRouteStNodesChange`: a dry
+run first, then the commit, both with `clampSchedule: true`, then a **read-back** (the
+licence gate reports success without committing) ⟨D6⟩. No preview is opened, so the game
+is not paused, no "Unsaved Route Changes" modal can appear and no temp route is made by
+the mod.
 
-**F9.3 No orphaned trains** (§7.4). Never delete a real route by writing a filtered array;
-use `deleteRoute`. The one sanctioned array write is §7.3 (temp and empty routes), always
-followed by the orphan-train purge.
+**F9.3 Temp routes and trains belong to the game** ⟨D21⟩. The mod MUST NOT remove temp
+routes or trains: temp routes now also link yard-parked trains, and the game itself drops
+empty temp routes, temp routes whose parent is gone, and trains whose route is missing.
+`deleteRoute` is used only on the mod's own new route, which has no trains.
 
-**F9.4 No temp or empty routes** after any build, extend, failure or discard (§7.3).
+**F9.4 Saves.** Every mod-made track is owned by a group (F9.1). 1.8.0 keeps group-less
+tracks that a route still uses and no longer drops routes with missing tracks (it marks
+them disrupted), so the mod installs no save-load hook ⟨D22⟩.
 
-**F9.5 No "Unsaved Route Changes" modal.** Game 1.4.10+ shows it when a preview is open
-while the UI's `userAction` is not `draw-line-track`. `userAction` lives in a React context:
-starting from the element `[title="Auto Lines"]` (fallback `document.body`), read its React
-fiber (the own property whose name starts with `__reactFiber`), then walk `.return` up to
-500 steps until a fiber whose `memoizedProps.value` has a function `setUserAction` and a
-`userAction` key; call `setUserAction(value)`. *Begin* = `"draw-line-track"`, called right
-before opening a preview; *end* = `"none"`, called after commit and on every abandon or
-discard. Best effort: any failure is ignored.
+**F9.5 Fallback flow guard.** Only for the fallback build flow (§7.6): game 1.8.0 shows
+the "Unsaved Route Changes" dialog while a preview is open and the UI's `userAction` is not
+`draw-line-track`. `userAction` lives in a React context: from the element `[title="Auto
+Lines"]` (fallback `document.body`) read its React fiber (own property starting with
+`__reactFiber`), walk `.return` up to 500 steps to a fiber whose `memoizedProps.value` has
+a function `setUserAction` and a `userAction` key; call `setUserAction(value)` —
+`"draw-line-track"` before opening the preview, `"none"` after it is committed or
+discarded. Best effort.
 
-**F9.6 Repair broken saves.** Wrap the store's `loadSave` (assign the wrapper onto the
-object returned by `getState()`; the game calls it there): before delegating, if
-`save.data.tracks` and `save.data.trackGroups` are arrays, append one owning group (§4.11
-step 6 shape) for every track no group lists, and log
-`[AutoLines] adopted <N> orphan track(s) the save load would have deleted.` Return the
-original's result unchanged (sync or async). Mark the wrapper (`rescuesOrphanTracks =
-true`) and never wrap an already-marked function. Installed at startup, so it covers every
-load after the mod loads (a city already open is not reprocessed).
+**F9.6 Version tolerance.** Coordinate keys computed as the game does (§4.1); every API
+and store member feature-detected; crossover fabrication independent of the player's
+settings.
 
-**F9.7 Version tolerance.** Coordinate key detection (§4.1), crossover fabrication
-regardless of the game's "Auto Crossover" setting, feature detection of every API/store
-member.
+**F9.7 Concurrent edits** ⟨D7⟩. Extend and Create are refused while the player has a route
+edit (`store.previewRoute` non-null) or a track edit session (`store.trackEditSession`
+non-null) open. A build in progress completes even if the panel closes.
 
-**F9.8 Concurrent edits** ⟨D7⟩. The mod does not check whether the player has their own
-route edit open: its preview replaces theirs and the temp-route strip removes their temp
-routes. Panel close or city change during a build does not cancel it.
+**F9.8 Pause.** The primary flow never pauses. The fallback flow restores the pause state
+the game had before it ⟨D14⟩.
 
-**F9.9 Pause.** The mod never pauses or unpauses; the pause state after an action is
-whatever the game's preview/commit leaves ⟨D14⟩.
+**F9.9 One save at a time.** Settings are bound to the session (F5.4); a panel opened in a
+new game shows that game's state only.
 
 ### F10 — Distribution
 
@@ -774,7 +808,8 @@ whatever the game's preview/commit leaves ⟨D14⟩.
   is a string; `id` matches `^[a-z0-9]+(-[a-z0-9]+)*$`; `version` matches
   `^v?\d+\.\d+\.\d+`; `main` equals the bundle file name.
 - Install: Railyard, or unpack into `<game data>/mods/auto-lines/`, then enable in
-  Settings → Mods and restart.
+  Settings → Mods and restart. The game itself requires only `id`, `name`, `version`
+  (`main` defaults to `index.js`) and does not check `dependencies` — Railyard does.
 - Releases: Release Autopilot keeps a release PR on `main`; merging it bumps
   `package.json` and `manifest.json` together, tags and publishes; a publish job builds and
   uploads both assets.
@@ -790,149 +825,142 @@ whatever the game's preview/commit leaves ⟨D14⟩.
 | package | Build, validate the manifest (F10), write the two assets to `dist/release/`. |
 | play | install-mod then debug. |
 
-Live iteration: build, then re-inject with `inspect --file dist/index.js` (registration and
-the save wrapper are idempotent) or `API.reloadMods()` after install-mod. Unit tests fake
-every game surface; behavior is only proven live (§12).
+Live iteration: install-mod, then `API.reloadMods()` (it clears every mod's hooks and UI,
+re-runs the enabled mods and replays the lifecycle hooks). Re-injecting the bundle with
+`inspect --file dist/index.js` re-registers the panel in place but **adds a second set of
+hook subscriptions**; use it only for quick UI checks and restart the game afterwards.
+Unit tests fake every game surface; behavior is only proven live (§12).
 
 ---
 
 ## 6. Pipelines
 
-Steps run in order; "→ fail" names the failure branch.
+Steps run in order; each failure branch is named.
 
 ### P1 — Extend (`route`, `plan`, `choices`)
 
-Outer flow:
-
-1. (Rebuild ⟨D7⟩: `store.previewRoute` non-null → status `Finish or discard your route
-   edit first.`, stop. Rebuild ⟨D12⟩: re-plan; if it differs, refresh and stop.)
-2. `add` = plan platforms for `choices` (F2.3). Empty → result *nothing to add*.
-3. For each plan endpoint in order: chain = its automatic stations + chosen branch
-   stations; if non-empty, `crossover(last of chain, second-to-last of chain or the
-   endpoint station)` using the plan's index and the **fresh** store. Inject the batch
-   (§4.11).
-4. Run *apply additions* (below). Its result is *committed* or *did not grow*.
-5. If committed: P3 for the route, then P6.
-6. Any throw from steps 3–5 reaches the UI, which closes the preview (ignoring errors),
-   ends the guard, strips temp routes and shows `Error: <message>`.
-
-*Apply additions* (`routeId`, `add`):
-
-a. Find the route in the store by id → missing: throw `line not found`.
-b. `grown = grow(route, add)` (§7.1). None → abandon (§7.2), result *did not grow*.
-c. `before` = distinct platform ids of the route as found in (a).
-d. `confirmRouteChange()`; guard *end* (F9.5) ⟨D6⟩.
-e. `after` = distinct platform ids of the route re-read from the store; grew ⇔ found and
-   `after > before` (partial growth counts as grown).
-f. Strip temp routes (§7.3).
-g. Result *committed* if grew, else *did not grow*.
-Any throw in (b)–(f) → abandon (§7.2) and rethrow.
+1. `store.previewRoute` or `store.trackEditSession` non-null → status `Finish or discard
+   your route or track edit first.`, stop ⟨D7⟩.
+2. Re-plan from the fresh store; if the plan differs from the one shown (F2.7), refresh and
+   stop ⟨D12⟩.
+3. No endpoint has a non-empty chain → result *nothing to add*.
+4. `seq` = the platform ids of the route's fresh `stNodes` with every endpoint's chain
+   spliced in (§7.3); remember `before` = its current distinct platform ids.
+5. For each plan endpoint with a non-empty chain, in order: `crossover(last of chain,
+   second-to-last of chain or the endpoint station, the platform `seq` uses at the new
+   terminus)` (§4.11, §7.3). Inject the batch (platform ids survive it).
+6. Map `seq` to platform objects from the fresh `store.stNodes`;
+   `applyRouteStNodesChange(route.id, seq, { clampSchedule: true, dryRun: true })`;
+   `success` false → result *did not grow* (the game has shown its reason).
+7. Same call without `dryRun`; `success` false → *did not grow*.
+8. Read the route back: grew ⇔ it exists and has more distinct platform ids than `before`
+   → *committed*, else *did not grow* (licence gate ⟨V7⟩).
+9. If committed: P3 for the route, then P6.
+A throw in 4–9 reaches the UI as `Error: <message>`.
 
 ### P2 — Create (`path`, `color`)
 
-1. `|path| < 2` → return false. (Rebuild ⟨D7⟩/⟨D12⟩ checks as in P1 step 1, where
-   "differs" means the selected group no longer exists or its effective path changed.)
-2. Snapshot S0; index; `add` = new-line platforms (§7.5).
-3. Inject `crossover(path[0], path[1])` and `crossover(path[last], path[last−1])` computed
-   on S0, in one batch.
-4. `generateRoute({})`; missing action or no result → throw `generateRoute is
-   unavailable` (nothing to clean: no route exists).
-5. On the fresh routes, replace the new route (by id) with a copy carrying
-   `bullet = next bullet` (§7.6), `shape = "square"`, `color` (when given), via
-   `setRoutes(routes', false)`. Errors ignored (the route keeps its letter bullet).
-6. Re-read the route → missing: discard (§7.2), return false.
-7. `built = grow(route, add)`.
-8. Distinct stations of `built.stNodes` (none when `built` is none) < 2 → discard, false.
-9. `confirmRouteChange()`; guard *end*.
-10. Distinct platform ids of the re-read route < 2 (the commit silently did nothing) →
-    discard, false.
-11. Strip temp routes; P3; P6; return true.
-    Any throw in 6–11 → discard and rethrow. P3 never throws; today P6 can, which would
-    discard a line already committed ⟨D20⟩.
+1. `|path| < 2` → false. Step 1 of P1 (same status); re-scan the group and re-plan: if the
+   group is gone or its effective path changed, refresh and stop ⟨D12⟩.
+2. `seq` = the platform ids of the new-line sequence (§7.2).
+3. Inject `crossover(path[0], path[1], o1)` and `crossover(path[last], path[last−1], on)`
+   (`o1`, `on` = first and last outbound platforms of `seq`), in one batch.
+4. `route = generateRoute({ customBullet: next bullet (§7.4), customColor: color,
+   customShape: "square" })`; missing action or no result → throw `generateRoute is
+   unavailable`. Map `seq` to platform objects from the fresh `store.stNodes`.
+5. Dry run as P1 step 6; failure → `deleteRoute(route.id)`, false.
+6. Commit as P1 step 7; failure → `deleteRoute(route.id)`, false.
+7. Read back: fewer than 2 distinct stations → `deleteRoute(route.id)`, false.
+8. P3; P6 (never throws ⟨D20⟩); true.
+A throw in 5–8 → `deleteRoute(route.id)` (ignoring errors) and rethrow.
 
 ### P3 — Provision service (`routeId`) — F4
 
 1. Auto trains off → stop. 2. Route missing or cycle ≤ 0 → stop. 3. Service (F4.2).
-4. Train length (F4.3). 5. Re-read cycle. 6. Schedule (F4.4). 7. Free cars (F4.5).
-8. Free fleet cap (F4.6). 9. Spawn now (F4.7). Exceptions: log, stop.
+4. Length (F4.3). 5. Schedule (F4.4). 6. Write (F4.5). 7. Free cars (F4.6).
+8. Free fleet cap (F4.7). 9. Yard note (F4.8). Exceptions: log, stop.
 
 ### P4 — Apply to every line
 
-Real routes from the **store**, in array order: P3 for each (each swallows its own errors
-and untimed lines are skipped by P3); then P6; return the count of real routes.
+Real routes from the **store**, in array order: P3 for each (each swallows its own errors;
+untimed lines are skipped by P3); then P6; return the count of real routes.
 
 ### P5 — Apply per-line service (`routeId`, `service`)
 
-1. Route missing from the store → false.
-2. `next` = settings with this route's service set — or **removed** when `service` equals
-   the city-wide cars and all four headways.
-3. Prune `serviceByRoute` to ids present in the store's routes (temp included) ⟨D2⟩; save.
-4. Cycle ≤ 0 → false ⟨D10⟩.
-5. P3; P6; true. Any exception → log `applyLineService`, false.
-
-Rebuild ⟨D10⟩: return one of *applied* (step 5), *saved, untimed* (step 4) or *failed*
-(step 1 or an exception), shown as `<label> rescheduled`, `Saved — it applies once the
-game has timed this line.` and `Could not apply the service to <label>.`
+1. Route missing from the store → *failed*.
+2. `next` = this save's settings with this route's service set — or **removed** when
+   `service` equals the save-wide cars and all four headways.
+3. Prune `serviceByRoute` to ids present in the store's routes (temp included); save.
+4. Cycle ≤ 0 → *saved, untimed*.
+5. P3; P6; *applied*. Any exception → log `applyLineService`, *failed*.
+Statuses: `<label> rescheduled` · `Saved — it applies once the game has timed this line.` ·
+`Could not apply the service to <label>.` ⟨D10⟩
 
 ### P6 — Sort lines
 
 1. Sorting off → stop.
 2. `sorted` = real routes sorted by display key (`fullName ?? bullet ?? ""`) with
-   `Intl.Collator(undefined, { numeric: true, sensitivity: "base" })` (stable: equal keys
-   keep their order), followed by temp routes in their current order.
+   `Intl.Collator(undefined, { numeric: true, sensitivity: "base" })` (stable), followed
+   by temp routes in their current order.
 3. Same ids in the same order → stop. Else `setRoutes(sorted, false)`.
-
-Today an exception in P6 propagates to its caller; rebuild ⟨D20⟩: catch it, log
-`sortLines`, and carry on.
+Any exception is caught and logged as `sortLines` ⟨D20⟩.
 
 ## 7. Primitives
 
-### 7.1 Grow a preview (`route`, `platforms`) → grown route or none
+### 7.1 Platform choice
 
-1. Guard *begin*. 2. `setPreviewRoute({ …route })`. 3. `setManualRouteOrdering(false)`
-   (when present). 4. `good = store.previewRoute`; `added = 0`.
-5. For each platform id in order: `clearPendingStNodeChanges()` (when present);
-   `changePreviewRoute({ stNodeId: id, action: "add" })`; `await
-   batchPreviewRouteUpdates()`; if the new `previewRoute` has **more `stNodes` entries**
-   than `good` → `good` = it, `added++`; else `setPreviewRoute(good)` (roll back). A throw
-   → `setPreviewRoute(good)`. A rejected platform is skipped; the loop continues.
-6. Return `good` if `added > 0`, else none. The preview stays open and the guard held; the
-   caller commits or abandons.
+- `start(S, T)` = the first platform `p` of `S` (in `stNodeIds` order) with `forward(p, T)`
+  defined; else the first platform of `S`.
+- `next(p, T)` = `forward(p, T)`; else the first platform of `T`.
+- `back(S, keep, T)` = the first platform `q ≠ keep` of `S` with `forward(q, T)` defined;
+  else the first platform `≠ keep`; else `keep` (single-platform station).
+"Else" fallbacks let the game decide: an unpathable choice makes the dry run fail with the
+game's own explanation.
 
-### 7.2 Abandon / discard
+### 7.2 New-line sequence (`path = s1 … sn`, n ≥ 2)
 
-- *Abandon* (extend): try { `setPreviewRoute(null)`; strip temp routes } ignoring errors;
-  then guard *end*.
-- *Discard* (create, route id known): try { `setPreviewRoute(null)`; guard *end*;
-  `deleteRoute(id)`; strip temp routes }, stopping silently at the first error.
+Outbound: `o1 = start(s1, s2)`, `o2 = next(o1, s2)`, `o(i+1) = next(oi, s(i+1))`.
+Return: `ri = back(si, oi, s(i−1))` for `i = n−1 … 2`.
+Sequence: `[o1, o2, …, on, r(n−1), …, r2, o1]` (n = 2: `[o1, o2, o1]`).
+Every middle station appears twice and each terminus once.
 
-### 7.3 Strip temp routes
+### 7.3 Splice (`route`, terminus `T`, chain `c1 … ck`)
 
-Keep routes with `tempParentId == null` and a non-empty `stNodes`; if any was dropped,
-`setRoutes(kept, true)`. Then purge orphaned trains.
+On the open cycle `L = stNodes[0 … last−1]`:
+1. `R` = the maximal run of consecutive entries (cyclically) that belong to `T`. Rotate `L`
+   so that `R` does not wrap. `x` = the station of the entry just before `R`.
+2. `in` = the first entry of `R`.
+3. Outbound: `a1 = next(in, c1)`, `a(j+1) = next(aj, c(j+1))`.
+4. Return: `bj = back(cj, aj, c(j−1))` for `j = k−1 … 1` (with `c0 = T`).
+5. `out` = the last entry of `R` when `|R| ≥ 2`, else `back(T, in, x)`.
+6. Replace `R` with `[in, a1, …, ak, b(k−1), …, b1, out]` and close the cycle again
+   (append its first entry).
+The new terminus `ck` appears once; `T` becomes a through-station. With two plan endpoints,
+splice them one after the other, in endpoint order. The platform the line uses at the new
+terminus (for §4.11) is `ak`.
 
-### 7.4 Purge orphaned trains
-
-If `setTrains` exists: keep trains whose `routeId` is a current route id; if any was
-dropped, `setTrains(kept)`.
-
-### 7.5 New-line platforms (`path`)
-
-`pair(a, b)` = for `a`'s platforms in order, for each platform in its
-`adjacentPlatforms` order, the first that belongs to `b` → `(aPlatform, bPlatform)`; none if
-not found.
-1. `pair(path[0], path[1])` → add both.
-2. Every middle station (`path[1 … last−1]`) → add both platforms in `stNodeIds` order.
-3. `pair(path[last], path[last−1])` → add only its first element.
-De-duplicate keeping the first occurrence. Result: termini single-platform, middles
-double, so no station reaches multiplicity 3.
-
-### 7.6 Next bullet
+### 7.4 Next bullet
 
 `1 + max(parseInt(bullet, 10))` over real routes with a parseable bullet (`"10X"` counts
-as 10); `1` when none. Letters are never used.
+as 10); `1` when none. Passed to `generateRoute` with the color, so it is honored.
 
----
+### 7.5 Pruning per-line services
+
+Only `serviceByRoute` of the bound session is pruned (P5 step 3).
+
+### 7.6 Fallback build flow (game's own route editor)
+
+Used only if `applyRouteStNodesChange` is unavailable. Record `paused = API.gameState
+.isPaused()`; guard *begin* (F9.5); `setManualRouteOrdering(true)`; `setPreviewRoute({
+…route })`; `clearPendingStNodeChanges()`; for each platform of `seq` (closing duplicate
+excluded) that is not already in the route, `changePreviewRoute({ stNodeId, action:
+"add" })`; `await batchPreviewRouteUpdates()` once (it never throws; failures show a red
+"Can't change route" toast and leave the preview unchanged); `confirmRouteChange({
+clampSchedule: true })`; on `success` false call `discardPreviewRoute()`; guard *end*;
+`API.actions.setPause(paused)` ⟨D14⟩; read back as P1 step 8. Manual ordering appends the
+added platforms at the end of the loop, so this flow can only express a whole new sequence
+for a **new** route; for an extension it removes every platform (`action: "remove"`) and
+adds `seq` in order, as the game's own route-stops tool does.
 
 ## 8. User-facing text (authoritative)
 
@@ -958,7 +986,7 @@ The first table is today's text. A rebuild uses it with the replacements of §8.
 | New result | `Line created successfully!` · toast `Line created!` · `Could not create the line.` · `Error: <msg>` |
 | Per line empty | `No lines in this city.` |
 | Per line fields | `Cars per train` · `Peak` · `Midday` · `Off-peak` · `Night` · suffix `min` |
-| Per line notes | `This line runs on its own service — it keeps it when the line is extended.` · `This line follows the city-wide settings.` · `Today it runs <c>-car trains every <p> / <m> / <o> / <n> min — a period is served by whole trains over the round trip, so it lands near the figure asked for.` |
+| Per line notes | `This line runs on its own service — it keeps it when the line is extended.` · `This line follows the save-wide settings.` · `Today it runs <c>-car trains every <p> / <m> / <o> / <n> min — a period is served by whole trains over the round trip, so it lands near the figure asked for.` |
 | Per line button / status | `Apply to Line <bullet>` (`Apply`) · `Line <bullet> rescheduled` · `The game has not timed this line yet.` ⟨D1⟩ ⟨D10⟩ |
 | Settings toggles | `Auto trains` · `Sort lines by name` |
 | Auto trains note | on: `Every line the mod builds or extends gets trains, the cars they need, and the schedule below.` off: `Lines are built and extended without trains — run them yourself from the game's line panel.` |
@@ -969,18 +997,20 @@ The first table is today's text. A rebuild uses it with the replacements of §8.
 | Settings buttons / status | `Reset to defaults` · `Apply to every line` · `Applied to 1 line` / `Applied to <N> lines` |
 | Line label | `Line <bullet>` ⟨D1⟩ |
 | Group label | `<A> ↔ <B>` (fallback `<name1>, <name2>`) |
-| Console | `SubwayBuilderAPI not found!` · `internal store not found — mod disabled.` · `api.ui.addFloatingPanel / React unavailable — mod disabled.` · `mod loaded.` · `could not install the <name> hook:` · `adopted <N> orphan track(s) the save load would have deleted.` (all prefixed `[AutoLines]`) |
+| Console | `SubwayBuilderAPI not found!` · `internal store not found — mod disabled.` · `api.ui.addFloatingPanel / React unavailable — mod disabled.` · `mod loaded.` · `could not install the <name> hook:` (all prefixed `[AutoLines]`) |
 
 ### 8.1 Rebuild copy changes
 
 | Decision | Today | Rebuild |
 |---|---|---|
 | D1 | `Line <bullet>` in pickers, `Apply to Line <bullet>`, `Line <bullet> rescheduled` | the line label (glossary): `<label>`, `Apply to <label>`, `<label> rescheduled` |
-| D7 | — | `Finish or discard your route edit first.` (status, Extend and New line) |
+| D7 | — | `Finish or discard your route or track edit first.` (status, Extend and New line) |
 | D10 | `The game has not timed this line yet.` | `Saved — it applies once the game has timed this line.` · new failure status `Could not apply the service to <label>.` |
-| D11 | `Capped at what the line's train type takes.` | `Held to what the line's train type allows (heavy-metro: 5–15).` |
+| D11 | `Capped at what the line's train type takes.` | `Held to what the line's train type and stations allow.` |
 | D12 | — | `The network changed — check the plan and try again.` (status, Extend and New line) |
 | D15 | `No extension possible for this line.` | removed |
+| D25 | — | `<label> has no yard — assign one in the line panel for its trains to run.` (appended to the status of Create, Extend and both Apply actions) |
+| D2 | — | `Loading this save's settings…` (Settings and Per line, while the save's settings load) |
 | D17 | `… A line given its own headways in the Headways tab keeps them.` | `… A line given its own service in the Per line tab keeps it.` |
 
 ## 9. Visual constants
@@ -990,26 +1020,28 @@ The first table is today's text. A rebuild uses it with the replacements of §8.
 
 ## 10. Persistence summary
 
-| Key | Owner | Shape |
+| Where | Owner | Content |
 |---|---|---|
-| `autolines-service-settings` | the mod | F5.4 |
-| `floating-panel-autolines` | the game (mod clamps it) | `{x, y, width, height}` |
+| API storage `session:<sessionId>` | the mod | F5.4 settings of one save |
+| API storage `sessions` | the mod | session index, at most 100 entries |
+| `localStorage["floating-panel-autolines"]` | the game (written only while the panel is open; never clamped on read — the mod clamps it) | `{x, y, width, height}` |
 
 ## 11. Constants
 
 | Name | Value |
 |---|---|
-| Defaults | auto trains on · sort on · 10 cars · 5 / 15 / 30 / 60 min · `serviceByRoute` `{}` |
+| Defaults (new save) | auto trains on · sort on · 10 cars · 5 / 15 / 30 / 60 min · `serviceByRoute` `{}` |
 | Ranges | cars 1–15 · headways 1–240 min |
 | Panel | 500 × 700 default · 320 × 380 min · 8 px margin |
-| Fallback train type (`heavy-metro`) | minCars 5 · maxCars 15 · carsPerCarSet 5 · carCost 2 700 000 |
+| Fallback train type (`heavy-metro`, 1.8.0) | minCars 5 (2 with the beta "flexible car counts") · defaultCars 5 · maxCars 15 · carsPerCarSet 1 · carCost 2 700 000 · tphLimit 42 · carLength 18.35 m |
+| Coordinate precision | `COORD_PRECISION` 6 unless a mod changed it |
 | Planar scale | 102 000 m/° lng · 111 000 m/° lat |
 | Detour ratio | 1.6 |
 | Direction sample | 120 m |
-| Coord-key probe | 8 platforms |
 | Overlay | width 4.5 · glow 13.5–27 · opacity 0.15–0.6 · period 1800 ms · dot r 5 / stroke 2 · retry 120 ms × 25 |
-| Guard fiber walk | 500 steps |
-| Demand period by hour | 0–2 night · 3–5 off-peak · 6 midday · 7–9 peak · 10–15 midday · 16–18 peak · 19 midday · 20–22 off-peak · 23 night (out of range → off-peak) |
+| Guard fiber walk (fallback flow) | 500 steps |
+| Sessions kept | 100 |
+| Demand period by hour (game) | 0–2 night · 3–5 off-peak · 6 midday · 7–9 peak · 10–15 midday · 16–18 peak · 19 midday · 20–22 off-peak · 23 night |
 
 ## 12. Worked examples and acceptance
 
@@ -1031,106 +1063,135 @@ These are the expected outputs of the rules above; they mirror the current unit 
 
 ### 12.2 Extend
 
-| # | Network | Line | Expected plan |
+Lines are written as closed platform sequences.
+
+| # | Network | Line | Expected plan → resulting sequence |
 |---|---|---|---|
-| E1 | a(0,0)–b(1,0)–c(2,0)–d(3,0) | a#1 a#2 b#1 | one endpoint **b**; auto C, D; platforms `b#2 c#1 c#2 d#1` |
-| E2 | same | b#1 b#2 c#1 | endpoints b (auto A) and c (auto D) |
-| E3 | same | a#1 a#2 b#1 b#2 c#1 | b is never an endpoint |
-| E4 | a–b only | a#1 a#2 b#1 | no endpoint, no action |
-| E5 | a–b–c, c–d(3,1), c–e(3,−1) | a#1 a#2 b#1 | auto C; fork at C with D, E; choosing E → platforms `b#2 c#1 c#2 e#1`; option D = `c#2 d#1` |
-| E6 | E5 plus d–f(4,2) | a#1 a#2 b#1 | option F: stations `d f`, platforms `c#2 d#1 d#2 f#1` |
-| E7 | a–b, b–c, b–d(1.5,1), c–d | a#1 a#2 b#1 b#2 c#1 | no action (d loops back onto the line) |
-| E8 | E1 | a#1 | one endpoint; auto B, C, D |
+| E1 | a(0,0)–b(1,0)–c(2,0)–d(3,0) | `a#1 b#1 a#1` | one endpoint **b**; auto C, D → `a#1 b#1 c#1 d#1 c#2 b#2 a#1` |
+| E2 | same | `b#1 c#1 b#1` | endpoints b (auto A) then c (auto D) → after b: `b#1 a#1 b#2 c#1 b#1`; after c: `b#1 a#1 b#2 c#1 d#1 c#2 b#1` |
+| E3 | same | `a#1 b#1 c#1 b#2 a#1` | b is never an endpoint; c: auto D → `a#1 b#1 c#1 d#1 c#2 b#2 a#1` |
+| E4 | a–b only | `a#1 b#1 a#1` | no endpoint, no action |
+| E5 | a–b–c, c–d(3,1), c–e(3,−1) | `a#1 b#1 a#1` | auto C; fork at C with D, E; choosing E → `a#1 b#1 c#1 e#1 c#2 b#2 a#1` |
+| E6 | E5 plus d–f(4,2) | `a#1 b#1 a#1` | fork options E, F (`d f`); choosing F → `a#1 b#1 c#1 d#1 f#1 d#2 c#2 b#2 a#1` |
+| E7 | a–b, b–c, b–d(1.5,1), c–d | `a#1 b#1 c#1 b#2 a#1` | no action (d touches b, already on the line) |
 
 ### 12.3 New line
 
 | # | Group | Expected |
 |---|---|---|
-| N1 | a(0,0)–b(1,0)–c(2,0) | path `a b c`, no fork; platforms `a#1 b#1 b#2 c#1`; label `A ↔ C` |
-| N2 | path `a b` | platforms `a#1 b#1` |
+| N1 | a(0,0)–b(1,0)–c(2,0) | path `a b c`, no fork; sequence `a#1 b#1 c#1 b#2 a#1`; label `A ↔ C` |
+| N2 | path `a b` | sequence `a#1 b#1 a#1` |
 | N3 | b(1,0)–x(2,0)–y(3,0)–c(4,0), b–f(0,1), b–g(0,−1), c–d(5,1), c–e(5,−1) | base `b x y c`; fork at b (start) options F, G; fork at c (end) options D, E; choosing F and D → `f b x y c d` |
 | N4 | N3 with g replaced by h(1.5,1) | h bends back at b → dropped; f folded in: base `f b x y c`; one fork at c |
 | N5 | a(0,0)–b(1,0)–c(2,0), c–d(3,1)–d2(4,2), c–e(3,−1) | base `a b c`; fork at c: options E (`e`) then D2 (`d d2`); choosing D2 → `a b c d d2` |
 | N6 | N5 with d2 at (2.2,1.5) | the branch stops at d: options `d`, `e` |
 | N7 | a–b–c with a chord a–c whose rail bows through (1,1.5) | chord is a detour: path `a b c` |
 | N8 | a(0,0), b(1,0), c(0.5,1); links a–b, b–c, c–a | pure cycle: a's neighbors are `[b, c]`, so the first step is c: path `a c b`; label `A ↔ B` |
-| N9 | (effective-path rule alone, on a given corridor) base `b x y c`; fork at b (start) with option `f`; fork at c (end) with option `d f` | choosing both: attach `f` → `f b x y c`, attach `d f` → `f b x y c d f`, de-duplicate → `f b x y c d` (today); rebuild ⟨D18⟩ → `f b x y c d` as well, because the second branch is cut before its first repeated station |
+| N9 | (effective-path rule alone, on a given corridor) base `b x y c`; fork at b (start) with option `f`; fork at c (end) with option `d f` | choosing both: attach `f` → `f b x y c`, attach `d f` cut before its first repeated station ⟨D18⟩ → `f b x y c d` |
 
 ### 12.4 Live acceptance checklist
 
-Run in the game (F11) on a scratch save, reading the store before and after each step.
-"Line invariants" below means: station multiplicity distribution `{1: 2, 2: N}` (§2);
-`stComboTimings` non-empty; no temp route; no route with 0 `stNodes`; no train whose
-`routeId` is missing; no new `[GameLoop] Tick error: Route not found` or `[AutoLines]`
-error in the console; no "Unsaved Route Changes" modal; `previewRoute` null afterwards;
+Run in game 1.8.0 (F11) on a scratch save, reading the store before and after each step.
+"Line invariants": station multiplicity `{1: 2, 2: N}` (§2); `stComboTimings` non-empty;
+no `disruption`; `previewRoute` null and the game's pause state unchanged by the action;
+no new `[AutoLines]` error and no "Can't confirm route change" / "Can't change route" toast;
 every track the mod added is listed by a track group.
 
-1. **Load**: exactly one `[title="Auto Lines"]` element after a full relaunch and after
-   a city reload; console shows `[AutoLines] mod loaded.`
+1. **Load**: exactly one `[title="Auto Lines"]` element in a new game, in a loaded save,
+   and again after exiting to the menu and starting another game; console shows
+   `[AutoLines] mod loaded.` once per app start.
 2. **Window**: with the panel open, scroll-zoom and drag-pan the map. Close the panel,
    set `localStorage["floating-panel-autolines"]` to
-   `{"x":5000,"y":5000,"width":500,"height":700}`, reload, open the panel: the window's
-   rect is fully inside the viewport and the stored x/y equal
-   `innerWidth − 508` / `innerHeight − 708` (min 8).
-3. **Create** a line from a fresh group: line invariants; bullet = next number; `color`
-   = the previewed color; `shape` `"square"`; the group is gone from the list; toast
+   `{"x":5000,"y":5000,"width":500,"height":700}`, reload, open the panel: its rect is
+   fully inside the viewport and the stored x/y equal `innerWidth − 508` /
+   `innerHeight − 708` (min 8). Opening the panel, then letting a city finish loading,
+   does not close it.
+3. **Create** from a fresh group: line invariants; bullet = next number; `color` = the
+   previewed color; `shape` `"square"`; the group is gone from the list; toast
    `Line created!`; success screen.
-4. **Extend at a fork**: pick a line whose plan ends at a fork; run with `— Don't extend
-   —` (auto stations added; line invariants); run again choosing a branch (the branch is
-   added from the new terminus; line invariants).
-5. **Service** (Auto trains on), on the line from step 3: `carsPerTrain` = setting
-   clamped to the type; `trainSchedule` equals F4.4 for the route's cycle; the route has
-   ≥ min(current-period count, free cap) trains; `money` unchanged;
-   `ownedCarsByType[type]` ≥ F4.5 target; `ownedTrainCount` ≥ F4.6 target; raising its
-   cars per train to `maxCars` in the game's line panel shows no "Not enough train cars"
-   toast.
-6. **Auto trains off**: create a line; its `carsPerTrain` and `trainSchedule` equal what
-   the game assigned at commit, and the mod spawned no train (train count right after the
-   create equals the count before, plus none for that route until the game spawns its
-   own).
-7. **Reload the city**: every line from steps 3–6 still exists with its trains.
-8. **Browsing**: switching groups and lines leaves `routes.length` unchanged and
+4. **Extend at a fork**: on a line whose plan ends at a fork, run with `— Don't extend —`
+   (auto stations added; line invariants), then again choosing a branch (added from the
+   new terminus; line invariants).
+5. **Service** (Auto trains on), line from step 3: `carsPerTrain` per F4.3;
+   `trainSchedule` per F4.4 for the route's cycle; after unpausing for one game hour the
+   route runs that period's count (within the free cap); `money` unchanged;
+   `ownedCarsByType[type]` ≥ F4.6 target; `ownedTrainCount` ≥ F4.7 target; raising its
+   cars per train to the allowed maximum in the game's line panel shows no "Not enough
+   train cars" toast.
+6. **Auto trains off**: create a line; its `carsPerTrain` and `trainSchedule` are what
+   `generateRoute` gave it (cars = `defaultCars`, no schedule).
+7. **Per save**: in game A change a headway; exit to the menu; start a **new** game B:
+   Settings shows the defaults; change something in B; save B; load A: A's value is back;
+   load B: B's value is back. Restart the app and repeat the loads.
+8. **Reload the city**: every line from steps 3–6 still exists, undisrupted, with its
+   trains.
+9. **Browsing**: switching groups and lines leaves `routes.length` unchanged and
    `previewRoute` null; closing the panel empties the `autolines-preview` source.
-9. **Settings**: changed values survive a renderer reload; hand-writing
-   `{"carsPerTrain":99,"headwayMinutes":{"peak":"x"}}` reads back as cars 15, peak 5;
-   Reset is disabled exactly when all values are default and no per-line service exists;
-   with lines `Line 10` and `Line 9`, switching sort on puts `Line 9` first in
-   `routes`.
-10. **Per line**: applying values different from the city's creates
-    `serviceByRoute[<id>]` (rebuild: under the city ⟨D2⟩); typing the city's values back
-    and applying removes it; the "Today it runs" figures equal F6.3 computed from the
-    route; extending the line afterwards keeps its own `carsPerTrain` and schedule basis.
-11. **Apply to every line**: every timed real line's schedule equals F4.4 for its own
+10. **Settings**: values survive an app restart for the same save; a hand-written
+    `{"carsPerTrain":99,"headwayMinutes":{"peak":"x"}}` under this save's key reads back
+    as cars 15, peak 5; Reset is disabled exactly when this save's values are default and
+    it has no per-line service; with lines `Line 10` and `Line 9`, switching sort on puts
+    `Line 9` first in `routes`.
+11. **Per line**: applying values different from the save's creates
+    `serviceByRoute[<id>]`; typing the save's values back and applying removes it; the
+    "Today it runs" figures equal F6.3 computed from the route; extending the line keeps
+    its own service.
+12. **Apply to every line**: every timed real line's schedule equals F4.4 for its own
     service; the status count equals the number of real lines.
-12. **Rescue**: in a save file, remove a crossover's group from `trackGroups`; load it:
-    the line over it is present and the console logs the adoption.
-13. **Pause** ⟨D14⟩: record whether the game is paused after a create and after an extend
-    (it was running before); no assertion, the value is documented in game-internals.
+13. **Yards** (a save started with yards): building a line writes its schedule and shows
+    the F4.8 note; after assigning a yard in the game, trains run.
+14. **Busy edit**: with a route of the player's open in the game's editor, Extend and
+    Create are refused with the F9.7 status and change nothing.
+
+### 12.5 Static findings to confirm live (⟨Vn⟩)
+
+Everything game-specific in this spec comes from reading the 1.8.0 bundle. These points
+carry the most risk and MUST be confirmed in the running game before the rebuild relies
+on them; record the outcome in game-internals.md.
+
+| ID | Confirm |
+|---|---|
+| V1 | `applyRouteStNodesChange` with a sequence from §7.2/§7.3 builds and times the line (no preview, no pause), and trains run end to end including both termini. |
+| V2 | The fabricated single-diagonal crossover (no signal, `type: "scissors-crossover"`, constructed) lets trains turn at a terminus without deadlock, and the game draws no "unjoined crossover" marker for it. |
+| V3 | Store `setMoney` + `buyTrains` + `setMoney` leaves the balance unchanged, in normal and sandbox games. |
+| V4 | A schedule written with `setRoutes(…, false)` makes the game spawn trains on its own once unpaused (non-yard save), and fires `onScheduleChange`. |
+| V5 | `getGameSessionId()` differs between two new games started from the menu without restarting, is restored on load, and `storage.scoped()` reads/writes work from panel event handlers. |
+| V6 | After `onGameEnd` the panel button is gone and the next game's hook re-registers it; re-registering while the panel is closed does not reopen it. |
+| V7 | The licence-gate read-back: on the user's licensed install the commit takes; the read-back logic still reports failure if it doesn't. |
 
 ## 13. Decisions (current behavior → rebuild default)
 
 | ID | Current behavior | Rebuild default |
 |---|---|---|
 | D1 | Pickers and statuses use `Line <bullet>`, ignoring a player-given `fullName` (the sorter uses `fullName`). | Use the line label (glossary) everywhere a line is named: pickers, the Per-line button and statuses (§8.1). An empty `fullName` counts as absent. |
-| D2 | Settings, including per-line services, are global to the browser profile; applying a per-line service prunes every entry whose route id is not in the **current** city, deleting other cities' per-line services. | Storage shape: the F5.4 object with `serviceByRoute` replaced by `serviceByCity: { "<cityCode>": { "<routeId>": LineService } }` (`cityCode` missing or empty → key `"_"`). Sanitizing: F5.5 rules applied to each city map; a non-object city map is dropped. **Migration**: whenever settings are read while a city is loaded, entries of a legacy `serviceByRoute` whose route id exists in the current store move into this city's map (saved at once); the rest stay in `serviceByRoute` until found; `serviceByRoute` is removed when empty. P5 prunes only the current city's map. Reset restores the city-wide values and toggles and clears only the current city's per-line services; its enable rule looks only at the current city. |
+| D2 | Settings (and per-line services) live in one global `localStorage` entry shared by every game and city; a new game inherits the last game's settings, and applying a per-line service prunes other games' entries. | **Per save**: F5.4 — API storage keyed by the session id, bound on `onGameInit`/`onGameLoaded`, dropped on `onGameEnd`; a new game starts from the defaults; the legacy entry is never read. |
 | D3 | Extend may walk into and along stations served by other lines. | Keep (transfer stations and shared corridors are legitimate); the station list shows every station added. |
-| D4 | Spawn-now spawns the full period count regardless of trains already on the line, bounded only by the global cap — reapplying or extending can over-supply. | `k = max(0, want − trains whose routeId is this route)`; spawn `k` trains at indices `floor(i × n / k) mod n`, `i = 0 … k−1`, same cap check. |
-| D5 | Each endpoint is planned with its own visited set, so two ends can claim the same station (e.g. around a loop); duplicates are only removed from the platform list. | Plan endpoints in order with one shared visited set: after an endpoint is planned, its automatic stations **and every station of its fork options** are visited for the endpoints after it. |
-| D6 | The guard ends right after `confirmRouteChange()`; when the commit doesn't grow the line, the preview stays open with the guard released. | Move the guard *end* after the growth check: on success end it; on *did not grow* abandon (§7.2: close the preview, strip, then end the guard). |
-| D7 | No check for the player's own route edit; theirs is overwritten. A panel close mid-build doesn't cancel it. | Refuse Extend and Create while `store.previewRoute` is non-null, with status `Finish or discard your route edit first.` Keep completing a build after a panel close (it cleans up after itself). |
+| D4 | After writing the schedule, the mod spawns the current period's trains itself (`spawnTrainAtStation` with an index that can fall outside 1.8.0's valid range, one toast per spawn). | No spawning: the game spawns to the schedule by itself. |
+| D5 | Each endpoint is planned with its own visited set, so two ends can claim the same station. | One shared visited set, including earlier endpoints' fork stations (F2.3). |
+| D6 | Builds go through the game's route editor: preview, platforms added one at a time with automatic ordering, `confirmRouteChange()` without options. On 1.8.0 every rejected platform shows a 9 s red toast, the game is left paused, and a line over its trains-per-hour limit silently fails to commit. | Explicit sequence through `applyRouteStNodesChange` with a dry run and `clampSchedule: true` (F9.2, §7.2–7.3); §7.6 only as a fallback. |
+| D7 | No check for the player's own route edit; theirs is overwritten. | Refuse Extend and Create while `previewRoute` or `trackEditSession` is open (F9.7). |
 | D8 | Tabs, pickers and fork selects stay interactive while busy. | Disable every tab, picker, select, field and button of the panel while busy. |
-| D9 | Per-line fields stay editable with Auto trains off (only the button is disabled); a draft equal to the shown values still enables Apply. | Disable the fields with Auto trains off (as in Settings); enable Apply only when the draft differs from the configured service. |
-| D10 | P5 returns a boolean; every false (missing route, untimed line, exception) reads `The game has not timed this line yet.`, although an untimed line's service was saved. | Three results, three statuses (P5, §8.1). |
-| D11 | Cars 1–4 are accepted but heavy-metro raises them to 5; the note only mentions the cap. | Keep the range; change the note (§8.1). |
-| D12 | Fork options are identified by position; the plan applied is the one computed at selection, even if the network changed since. | Identify Extend options by terminus id (as New line does by leaf id). At click, re-plan (Extend) or re-scan and re-plan the selected group (New line). The plan **differs** when the platforms it would add for the current choices differ, or the set of (fork station, option terminus ids) differs. If it differs: keep each choice whose fork still offers that terminus id, drop the others, refresh, and show `The network changed — check the plan and try again.` without applying. |
+| D9 | Per-line fields stay editable with Auto trains off (only the button is disabled); a draft equal to the shown values still enables Apply. | Disable the fields with Auto trains off; enable Apply only when the draft differs from the configured service. |
+| D10 | Every per-line failure reads `The game has not timed this line yet.`, although an untimed line's service was saved. | Three results, three statuses (P5, §8.1). |
+| D11 | The cars note only mentions the cap; 1.8.0 also limits length by the stations' platforms. | Note `Held to what the line's train type and stations allow.` (§8.1). |
+| D12 | Fork options are identified by position; the plan applied is the one computed at selection. | Options identified by terminus id; at click, re-plan (Extend) or re-scan and re-plan the group (New line). The plan **differs** when the closed sequence it would produce for the current choices differs, or the set of (fork station, option terminus ids) differs. If it differs: keep each choice whose fork still offers that terminus, drop the others, refresh, status `The network changed — check the plan and try again.`, no build. |
 | D13 | Extend list of a line with > 2 termini follows DFS order. | Keep. |
-| D14 | Pause state not managed. | Keep; checklist item 13 records it. |
-| D15 | `No extension possible for this line.` is practically unreachable (the picker lists only growable lines). | Drop it. |
-| D16 | Extend fork branches are unbounded and may span far into the network. | Keep (matches "no length cap"). |
+| D14 | On 1.8.0 the editor flow leaves the game paused after every build. | The primary flow never pauses; the fallback restores the prior pause state. |
+| D15 | `No extension possible for this line.` is practically unreachable. | Drop it. |
+| D16 | Extend fork branches are unbounded. | Keep (matches "no length cap"). |
 | D17 | The headways note points to a "Headways tab". | New note (§8.1). |
-| D18 | Effective-path de-duplication drops repeated stations wherever they are, possibly leaving non-adjacent consecutive stations. | When attaching a chosen branch, cut it before its first station already in the path; the path stays contiguous. |
+| D18 | Effective-path de-duplication may leave non-adjacent consecutive stations. | Cut a chosen branch before its first station already in the path. |
 | D19 | ↻ keeps fork choices and the per-line draft. | ↻ also clears both fork-choice maps and the draft. |
-| D20 | P6 is unguarded: a throw propagates (in P2 it would discard a committed line; in a settings save it breaks the handler). | P6 catches, logs `sortLines`, and carries on. |
+| D20 | Sorting is unguarded: a throw propagates (in Create it would delete the committed line). | Catch, log `sortLines`, carry on. |
+| D21 | After every change and whenever the panel opens, the mod deletes every temp and empty route and every train whose route is missing. On 1.8.0 that deletes yard put-in/pull-out routes and the yard-parked trains on them. | Never touch temp routes or trains (F9.3). |
+| D22 | A wrapper on the store's `loadSave` adopts group-less tracks before a save loads. 1.8.0 keeps group-less tracks that routes use, and calls `loadSave` through a reference captured before the mod may install the wrapper. | No save-load hook (F9.4). |
+| D23 | Headway → count uses `round`. | `ceil`, like the game's own timetable conversion (a period never runs less often than asked, within the TPH cap). |
+| D24 | Schedules ignore the trains-per-hour limit; the game refuses later stop edits of such a line unless clamped. | Cap counts at `floor(tphLimit × cycle / 3600)` (F4.4); the commit's `clampSchedule` covers the stricter effective limits (grade crossings, shared track). |
+| D25 | Yards are ignored: in a yard save a mod-built line gets no trains and the car target undercounts. | F4.6 yard formula and the F4.8 note; no automatic yard assignment. |
+| D26 | Only `trainSchedule` is written; a route in timetable mode ignores it. | Also write the timetable periods (F4.4). |
+| D27 | Length and schedule are written with `updateRouteProperty` (a raw write: no schedule-change event, no TPH/usage refresh), and length ignores station platform limits (an over-long train never spawns). | One `setRoutes(…, false)` per route (F4.5); length limited by station `maxCars` (F4.3). |
+| D28 | Pocket stations (`noBoarding`, 1.8.0) are treated as ordinary stations. | Excluded from new-line groups and extension candidates. |
+| D29 | The free car purchase is recorded as a `trainPurchase` expense in the game's finances although the money is restored. | Keep: `buyTrains` is the only action that raises the car stock; no player-facing note. |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,
@@ -1141,4 +1202,6 @@ per (tab entry, selection, refresh), never per render; on the reference city (S�
 Not implemented: removing stations from a line, shortening, deleting or merging lines,
 naming lines (`fullName`), drawing track or stations (except the crossover diagonals of
 F9.1), choosing a train type (routes keep the game's default, treated as `heavy-metro`
-when absent), localization (English only), undo.
+when absent), assigning yards, editing timetable periods beyond F4.4, multiplayer and
+competitive modes (company-scoped inventories), daily challenges, localization (English
+only), undo.
