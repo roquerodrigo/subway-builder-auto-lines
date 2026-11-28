@@ -15,7 +15,7 @@ export default defineConfig([
     extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        project: ['./tsconfig.json', './tests/live/tsconfig.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
