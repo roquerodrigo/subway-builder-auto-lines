@@ -15,7 +15,9 @@ This is macOS-targeted and matches the rest of `scripts/`.
 
 ## 1. Launch the game with a debugging port
 
-`npm run debug` quits any running instance and relaunches the binary with
+`npm run debug` force-kills every running instance (`pkill -9`, never a graceful quit —
+that leaves a hidden "Save progress?" dialog and a second instance), waits until none is
+left, and relaunches the binary with
 `DEBUG_PROD=true` (opens DevTools) **and** `--remote-debugging-port=9222` (opens
 the CDP endpoint). Override the port with `SB_DEBUG_PORT`.
 
@@ -97,7 +99,11 @@ node scripts/cdp-eval.mjs --file /tmp/instrument.js
 node scripts/cdp-eval.mjs 'window.__log'
 ```
 
-## What this revealed (and why the mod wraps `setStations`)
+## What this revealed about station placement
+
+> This probe comes from an earlier, unrelated mod (a station renamer) built with the same
+> method. Auto Lines does **not** wrap `setStations`; the ordering is kept because it is a
+> general fact about the game.
 
 Placing a station fires this order:
 
@@ -106,23 +112,22 @@ Placing a station fires this order:
 2. `setStations` — the new station enters `stations`, **with its `.name`**.
 3. `onStationBuilt` / `onTrackBuilt` — afterwards.
 
-So a renamer on the public hooks either runs before the station exists
-(`onBlueprintPlaced`) or after its raw name has already painted. `stNodes` carry
-no name; names are computed from them precisely at the `setStations` step. That
-makes `setStations` the single chokepoint — wrapping it cleans names in place the
-instant any station is written, on city load and on placement, before first
-paint. That is what `src/index.js` does (with a public-API fallback if the
-internal store handle ever changes).
+So code reacting to a new station must not read it in `onBlueprintPlaced`.
 
 ## Re-applying changes without restarting
 
-`window.SubwayBuilderAPI.reloadMods()` re-runs the installed mods from disk, so
-after `npm run install-mod` you can reload in place:
+Two ways, both safe for Auto Lines because its panel registration and its `loadSave`
+wrapper are idempotent:
+
+- **Re-inject the bundle** (canonical while iterating — no install needed):
+  `npm run build && node scripts/cdp-eval.mjs --file dist/index.js`. The IIFE runs again
+  and re-registers the panel in place.
+- **Reload installed mods** after `npm run install-mod`:
 
 ```bash
 node scripts/cdp-eval.mjs 'window.SubwayBuilderAPI.reloadMods(), "reloaded"'
-node scripts/cdp-eval.mjs '!!window.__subwayBuilder_storeCallbacks__.getState().setStations.__bsn'  # mod active?
+node scripts/cdp-eval.mjs '!!document.querySelector("[title=\"Auto Lines\"]")'  # button present?
 ```
 
-> Note: instrumentation and `reloadMods` stack wrappers on the live store.
-> Restart the game (`npm run debug`) for a clean state running only the mod.
+> Note: ad-hoc instrumentation (the wrappers in §4) stacks on the live store and survives
+> both. Restart the game (`npm run debug`) for a clean state running only the mod.

@@ -3,7 +3,8 @@
 Everything this mod relies on that is **not** in the public modding API. All of it
 was discovered by inspecting the running renderer over CDP (see
 [`inspecting-the-game.md`](inspecting-the-game.md)) and reading the obfuscated
-bundle. Treat it as version-specific (found on app 1.3.0 / API v1.0.0); verify
+bundle. Treat it as version-specific (first found on app 1.3.0 / API v1.0.0, re-verified
+on 1.4.2, 1.4.10 and 1.6.0 where a section says so); verify
 with live probes before trusting it in a new version.
 
 ---
@@ -28,7 +29,12 @@ generateRoute, generateTrain, spawnTrainAtStation, buyTrains, setOwnedTrainCount
 resetTrains, setPreviewRoute, setManualRouteOrdering, changePreviewRoute,
 batchPreviewRouteUpdates, confirmRouteChange, clearPendingStNodeChanges,
 updateRouteProperty, deleteRoute, calculatePaths, simulateCommutes,
-recalculateAllRouteGeojsons, togglePause, …`
+recalculateAllRouteGeojsons, togglePause, setMoney, setOwnedTrainCount, loadSave, …`
+
+`loadSave(save)` is the save loader, invoked by the game through this same object
+(`getState().loadSave`), so assigning a wrapper there intercepts every load; the
+save's lists live under `save.data.tracks` / `save.data.trackGroups`. `setMoney(n)`
+sets the balance.
 
 ---
 
@@ -48,14 +54,14 @@ recalculateAllRouteGeojsons, togglePause, …`
 ## 3. Connectivity — `trackGraph`
 
 - `state.trackGraph` is a **`Map<coordKey, edge[]>`**.
-- **The coordKey format has changed three times across versions:**
+- **The coordKey format has taken three shapes across versions (two changes):**
   - `"S" + lng + lat` — game 1.0 (e.g. `"S-46.631768-23.482519"`)
   - `lng + "-" + lat` — game 1.4.2 (`"S"` prefix dropped)
   - `"S" + lng + lat` — game **1.4.10** (reverted to the 1.0 format)
 
   Build it from `stNode.center`. Matching the game's format exactly is mandatory
   or every adjacency lookup silently returns empty. Because the format is
-  unstable, the mod **detects it at runtime** (`detectCoordKeyFmt` in `buildIndex`)
+  unstable, the mod **detects it at runtime**
   by probing candidate formats against live `trackGraph.has(...)`, rather than
   hardcoding one.
 - `edge = { trackId, trackLength, coordsString /* neighbor coordKey */, trackIsReversed }`.
@@ -63,7 +69,7 @@ recalculateAllRouteGeojsons, togglePause, …`
   `track.reversable`**.
 - **Station adjacency**: BFS from a node's `coordKey` through the graph, treating a
   vertex as a station node iff some `stNode.center` maps to it; stop at the first
-  station node on each branch. (This mod's `adjacentStationNodeIds`.)
+  station node on each branch. Edges are followed in their stored direction.
 
 ---
 
@@ -94,8 +100,10 @@ textColor, idealTrainCount, shape, trainType, carsPerTrain, createdAt, trainSche
 
 - **Closed loop**: `stNodes[0].id === stNodes[last].id`. `confirmRouteChange`
   hard-requires it. The sequence lists the out-and-back, so intermediate stations
-  appear **twice** and the apex terminus **once**. Clean distributions are
-  `{1:1, 2:N}` (one single apex) or `{1:2, 2:N}` (two single termini). A station
+  appear **twice** and the apex terminus **once**. Count each station's entries over
+  `stNodes[0 … last-1]` (the closing duplicate excluded). Clean distributions are
+  `{1:1, 2:N}` (one single apex) or `{1:2, 2:N}` (two single termini — what every
+  line this mod builds or extends should show). A station
   appearing **3×** is corruption (the path solver closed the loop two ways — e.g.
   reused a cycle edge or doubled a terminus).
 - `stCombo = { startStNodeId, endStNodeId, path:[{trackId, reversed, length, signals}], distance }`.
@@ -184,7 +192,7 @@ outbound track, so the route's turnaround path fails ("No valid path…").
 >   both "Nova linha" and "Estender" fail with "No valid path found between station
 >   tracks" at the turnaround. Injecting a reversable diagonal at each terminus
 >   (below) fixes it — confirmed live (route builds, `stComboTimings` populated,
->   trains spawn, no orphans, clean `{1:1, 2:N}` node distribution).
+>   trains spawn, no orphans, clean node distribution — no station three times).
 >
 > So the mod **fabricates crossovers again** (`terminusCrossoverDiag`,
 > `ensureExtensionCrossovers`, `injectCrossovers`), independent of the player's
@@ -225,7 +233,7 @@ outbound track, so the route's turnaround path fails ("No valid path…").
   loaded with its nine trains.
 - This mod's rule for a single terminus station + neighbor: take the station's two
   platform tracks, pick each one's endpoint **farthest from the neighbor** (the
-  dead-end side), connect those two with a reversable diagonal. (`terminusCrossoverDiag`.)
+  dead-end side), connect those two with a reversable diagonal. 
 - RMSP ships ~16 crossovers, so failures only appear at termini that lack one.
 
 ---
@@ -240,7 +248,8 @@ outbound track, so the route's turnaround path fails ("No valid path…").
 - **Demand tier = time of day** (`HOUR_DEMAND_LEVELS`, indexed by hour 0–23), not
   ridership: **high** = 7–9 & 16–18; **medium** = 6, 10–15, 19; **low** = 3–5,
   20–22; **veryLow** = 0–2, 23. So a brand-new line needs no ridership history.
-- **Headway ↔ count**: `count = round(cycleSeconds / headwaySeconds)`, where
+- **Headway ↔ count**: `count = round(cycleSeconds / headwaySeconds)` (the mod floors it
+  at 1 and holds each quieter tier to the busier one's count), where
   `cycleSeconds = route.stComboTimings[last].departureTime`. The mod defaults to
   **5/15/30/60-minute** headways: `round(cycle/300 | 900 | 1800 | 3600)`, each
   configurable from the panel's Settings tab (`ServiceSettings`).
@@ -258,7 +267,8 @@ outbound track, so the route's turnaround path fails ("No valid path…").
 The binding inventory the game **charges for and gates on is CARS**
 (`ownedCarsByType[trainType]`), not `ownedTrainCount`. A train uses
 `route.carsPerTrain || trainType.stats.carsPerCarSet` cars; for **heavy-metro**
-(the default type) `carsPerCarSet = minCars = 5`, `maxCars = 15`, `carCost = $2.7M`.
+(the default type) `minCars = 5`, `maxCars = 15`, `carCost = $2.7M`; `carsPerCarSet`
+was 5 when first probed and reads `1` in 1.4.10 (the mod's offline fallback assumes 5).
 - The game computes **cars needed for a type** as `max` over demand periods of
   `Σ_routes trainSchedule[period] × carsPerTrain`. Both **"add a train to the
   schedule"** and **"increase cars per train"** are blocked when that total would
@@ -270,7 +280,7 @@ The binding inventory the game **charges for and gates on is CARS**
   the car inventory behind, breaking that invariant.
 - **Mod consequence**: raising the fleet cap for free without adding cars lets the
   mod's aggressive peak schedules (a train every 5 min) run, but pins the car
-  inventory at 30, so the player can't lengthen trains → the toast. `setRouteService`
+  inventory at 30, so the player can't lengthen trains → the toast. Service provisioning
   now calls **`ensureCarInventory`**: it targets the peak cars this type needs with
   the current route at `maxCars` (via the game's own formula), then reaches that via
   `buyTrains(delta, type)` **with the money refunded** (`setMoney(before)`), keeping
@@ -340,6 +350,28 @@ The binding inventory the game **charges for and gates on is CARS**
 - `api.gameState`: `getStations, getRoutes, getTracks, getTrains, getDemandData,
   getRouteRidership, getStationRidership, getLineMetrics, getStationGroups, …`
   (read-only; new lines report 0 ridership).
-- `api.hooks`: `onStationBuilt, onBlueprintPlaced, onTrackBuilt, onCityLoad,
+- `api.ui.showNotification(message, "success")` shows a toast; `api.utils.getMap()`
+  returns the live MapLibre/Mapbox-GL map (replaced on city load — never cache it);
+  `api.trains.getTrainType(id).stats` gives `{ minCars, maxCars, carsPerCarSet, carCost }`;
+  `api.gameState.getRoutes()` lists routes (temp routes included).
+- The floating panel's geometry is persisted by the game in
+  `localStorage["floating-panel-<id>"]` as `{ x, y, width, height }` (px).
+- `api.hooks`: `onStationBuilt, onBlueprintPlaced, onTrackBuilt, onCityLoad, onMapReady,
   onGameInit, …`. Note `onBlueprintPlaced` fires **before** the new station is in
   the store.
+
+---
+
+## 10. The route-edit guard (`userAction`)
+
+Game 1.4.10 pops an **"Unsaved Route Changes"** modal whenever `previewRoute` is set while
+the UI's `userAction` is anything but `"draw-line-track"` — which is what a preview opened
+by a mod looks like. `userAction` is not in the store: it lives in a React context
+(`useUi`) whose value is `{ userAction, setUserAction, … }`. It is reachable from any
+element rendered inside the UI provider — the mod's own top-bar button,
+`[title="Auto Lines"]`, is one — by reading the element's own property whose name starts
+with `__reactFiber` and walking `fiber.return` until `memoizedProps.value` carries a
+`setUserAction` function and a `userAction` key. Call `setUserAction("draw-line-track")`
+right before opening a preview and `setUserAction("none")` once it is committed or closed,
+as the game's own draw-line flow does. If the shape changes the walk finds nothing and the
+modal simply returns; nothing else breaks.
