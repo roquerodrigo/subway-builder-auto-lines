@@ -89,7 +89,9 @@ defaults and never sees another game's settings (F5.4).
   "SubwayBuilderAPI not found!")`, stop. (2) store handle or its `getState` missing →
   `[AutoLines] internal store not found — mod disabled.`, stop. (3) capture
   `storage = API.storage.scoped()` (it binds the mod id; plain `API.storage.*` calls made
-  later from UI code run outside the mod context and silently do nothing). (4) clamp the
+  later from UI code run outside the mod context and silently do nothing); when the API
+  offers no storage, warn `[AutoLines] mod storage unavailable — settings will not be kept
+  across restarts.` and keep the settings in memory. (4) clamp the
   stored panel geometry (F1.4). (5) register the panel (F1.3). (6) subscribe to the
   lifecycle hooks (F1.3, F5.4). (7) log `[AutoLines] mod loaded.`
 - Every console message is prefixed `[AutoLines]`. Levels: `console.error` for the three
@@ -818,7 +820,7 @@ new game shows that game's state only.
 
 | Command | Contract |
 |---|---|
-| build | Bundle to `dist/index.js` (IIFE, ES2020, browser, not minified, first line `//# sourceURL=auto-lines`); `--watch` rebuilds. |
+| build | Bundle to `dist/index.js` (IIFE, ES2022, browser, not minified, first line `//# sourceURL=auto-lines`); `--watch` rebuilds. |
 | install-mod | Build, then copy `index.js` + `manifest.json` into `$SB_DATA_DIR/mods/auto-lines/` (default `~/Library/Application Support/metro-maker4`); fail if the data dir or build is missing. |
 | debug | `pkill -9` every instance of `$SB_APP/Contents/MacOS/<name>` (default `/Applications/Subway Builder.app`), wait (≤ 25 × 0.2 s) until `pgrep` finds none, launch the binary directly with `DEBUG_PROD=true` and `--remote-debugging-port=$SB_DEBUG_PORT` (default 9222), log to `logs/debug-<timestamp>.log`. A graceful quit MUST NOT be used (it leaves a hidden "Save progress?" dialog and a second instance). |
 | inspect `'<expr>'` | Over CDP, evaluate `JSON.stringify(<expr>)` in the page target whose URL contains `index.html` (else the first page), awaiting promises; print the value or `ERR: <message>`. `--file <path>` evaluates the file verbatim. Requires Node 22+. |
@@ -899,7 +901,7 @@ Statuses: `<label> rescheduled` · `Saved — it applies once the game has timed
 ### P6 — Sort lines
 
 1. Sorting off → stop.
-2. `sorted` = real routes sorted by display key (`fullName ?? bullet ?? ""`) with
+2. `sorted` = real routes sorted by display key (`fullName` when non-empty, else `bullet`, else `""`) with
    `Intl.Collator(undefined, { numeric: true, sensitivity: "base" })` (stable), followed
    by temp routes in their current order.
 3. Same ids in the same order → stop. Else `setRoutes(sorted, false)`.
