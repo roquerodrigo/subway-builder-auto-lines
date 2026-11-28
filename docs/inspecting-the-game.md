@@ -36,6 +36,46 @@ do in every case". Both were used for the 1.8.0 notes.
 4. Search the decoded copy by action name (`"applyRouteStNodesChange":`) or by a UI string,
    and quote byte offsets of the original file when recording a finding.
 
+## 0a. Driving the game autonomously (agent control)
+
+Game 1.8.0 ships an **agent-control server** in its main process. `npm run debug`
+enables it (`--control`, `SB_CONTROL=1`); the game then listens on `127.0.0.1:<port>`
+and writes `{ port, token, pid, version }` to `<data dir>/control.json`. Endpoints:
+`GET /status`, `POST /rpc` with `{ "method": "<tool>", "params": { … } }` and
+`GET /events`, all with `Authorization: Bearer <token>`. `scripts/control.mjs` wraps it:
+
+```bash
+node scripts/control.mjs --status
+node scripts/control.mjs --tools                      # 41 tools with JSON schemas
+node scripts/control.mjs new_game '{"cityCode":"RMSP","mode":"easy","yards":false}'
+node scripts/control.mjs get_game_status              # poll until "ready": true
+```
+
+The tools cover everything a test needs without touching the mouse:
+
+- **Session**: `new_game` (city, `easy` | `sandbox`, yards on/off), `save_game`,
+  `list_saves`, `load_game` (save id or any absolute `.metro` path).
+- **Clock**: `set_paused`, `set_speed`, `step_simulation` (deterministic stepping).
+- **Building**: `place_station` (two points = platform centerline, ~200 m; layout picks
+  lanes), `draw_track` (waypoints snap to nodes within ~12 m, so a corridor drawn from one
+  station end to the next connects them), `add_crossover`, `place_yard`,
+  `build_blueprints`, `erase_blueprints`, `demolish`, `snap_probe`.
+- **Lines and trains**: `create_route`, `set_route_stops`, `update_route`,
+  `delete_route`, `buy_trains`, `add_train`, `assign_route_yard`.
+- **Reading**: `get_game_status`, `get_stations`, `get_routes` (`includePaths`),
+  `get_route_path`, `get_trains` (leg index, dwell/reverse state, speed), `get_tracks`,
+  `get_yards`, `get_recent_toasts` (the toasts a player would see).
+- **Money**: `set_money`.
+
+A typical end-to-end check: `new_game` → `place_station` ×N and `draw_track` between
+their ends → `build_blueprints` → open the mod panel and click through it with
+`cdp-eval.mjs` (the toolbar button is `[title="Auto Lines"]`; several buttons share a
+label with a tab, so pick the last match for the action button) → read the store or the
+tools → `set_paused false` / `set_speed ultrafast` and sample `get_trains` to watch trains
+cover every leg → `get_recent_toasts` for silent failures → `save_game` / `load_game`.
+The first agent call disables achievements for the session. `SB_TEST_UNOBTRUSIVE=1`
+keeps the window from stealing focus.
+
 ## 1. Launch the game with a debugging port
 
 `npm run debug` force-kills every running instance (`pkill -9`, never a graceful quit —

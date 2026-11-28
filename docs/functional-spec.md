@@ -822,10 +822,11 @@ new game shows that game's state only.
 |---|---|
 | build | Bundle to `dist/index.js` (IIFE, ES2022, browser, not minified, first line `//# sourceURL=auto-lines`); `--watch` rebuilds. |
 | install-mod | Build, then copy `index.js` + `manifest.json` into `$SB_DATA_DIR/mods/auto-lines/` (default `~/Library/Application Support/metro-maker4`); fail if the data dir or build is missing. |
-| debug | `pkill -9` every instance of `$SB_APP/Contents/MacOS/<name>` (default `/Applications/Subway Builder.app`), wait (≤ 25 × 0.2 s) until `pgrep` finds none, launch the binary directly with `DEBUG_PROD=true` and `--remote-debugging-port=$SB_DEBUG_PORT` (default 9222), log to `logs/debug-<timestamp>.log`. A graceful quit MUST NOT be used (it leaves a hidden "Save progress?" dialog and a second instance). |
+| debug | `pkill -9` every instance of `$SB_APP/Contents/MacOS/<name>` (default `/Applications/Subway Builder.app`), wait (≤ 25 × 0.2 s) until `pgrep` finds none, launch the binary directly with `DEBUG_PROD=true`, `SB_CONTROL=1`, `--control` and `--remote-debugging-port=$SB_DEBUG_PORT` (default 9222), log to `logs/debug-<timestamp>.log`. A graceful quit MUST NOT be used (it leaves a hidden "Save progress?" dialog and a second instance). |
 | inspect `'<expr>'` | Over CDP, evaluate `JSON.stringify(<expr>)` in the page target whose URL contains `index.html` (else the first page), awaiting promises; print the value or `ERR: <message>`. `--file <path>` evaluates the file verbatim. Requires Node 22+. |
 | package | Build, validate the manifest (F10), write the two assets to `dist/release/`. |
 | play | install-mod then debug. |
+| control `--status` \| `--tools` \| `<tool> '<json>'` | Call the game's agent-control server (port and token from `control.json`; `debug` launches the game with `--control`). |
 
 Live iteration: install-mod, then `API.reloadMods()` (it clears every mod's hooks and UI,
 re-runs the enabled mods and replays the lifecycle hooks). Re-injecting the bundle with
@@ -1151,15 +1152,15 @@ Everything game-specific in this spec comes from reading the 1.8.0 bundle. These
 carry the most risk and MUST be confirmed in the running game before the rebuild relies
 on them; record the outcome in game-internals.md.
 
-| ID | Confirm |
-|---|---|
-| V1 | `applyRouteStNodesChange` with a sequence from §7.2/§7.3 builds and times the line (no preview, no pause), and trains run end to end including both termini. |
-| V2 | The fabricated single-diagonal crossover (no signal, `type: "scissors-crossover"`, constructed) lets trains turn at a terminus without deadlock, and the game draws no "unjoined crossover" marker for it. |
-| V3 | Store `setMoney` + `buyTrains` + `setMoney` leaves the balance unchanged, in normal and sandbox games. |
-| V4 | A schedule written with `setRoutes(…, false)` makes the game spawn trains on its own once unpaused (non-yard save), and fires `onScheduleChange`. |
-| V5 | `getGameSessionId()` differs between two new games started from the menu without restarting, is restored on load, and `storage.scoped()` reads/writes work from panel event handlers. |
-| V6 | After `onGameEnd` the panel button is gone and the next game's hook re-registers it; re-registering while the panel is closed does not reopen it. |
-| V7 | The licence-gate read-back: on the user's licensed install the commit takes; the read-back logic still reports failure if it doesn't. |
+| ID | Confirm | Live result (1.8.0, 2026-11-28) |
+|---|---|---|
+| V1 | `applyRouteStNodesChange` with a sequence from §7.2/§7.3 builds and times the line (no preview, no pause), and trains run end to end including both termini. | Confirmed (new line and extension, no pause, no toast) |
+| V2 | The fabricated single-diagonal crossover (no signal, `type: "scissors-crossover"`, constructed) lets trains turn at a terminus without deadlock, and the game draws no "unjoined crossover" marker for it. | Confirmed (trains reverse at both termini; no marker or stuck toast seen) |
+| V3 | Store `setMoney` + `buyTrains` + `setMoney` leaves the balance unchanged, in normal and sandbox games. | Confirmed in easy mode (cars 30 → 33 → 44, balance unchanged); sandbox not run |
+| V4 | A schedule written with `setRoutes(…, false)` makes the game spawn trains on its own once unpaused (non-yard save), and fires `onScheduleChange`. | Confirmed (game spawned the period count once unpaused) |
+| V5 | `getGameSessionId()` differs between two new games started from the menu without restarting, is restored on load, and `storage.scoped()` reads/writes work from panel event handlers. | Confirmed (A ↔ B with distinct settings across new game, save and load) |
+| V6 | After `onGameEnd` the panel button is gone and the next game's hook re-registers it; re-registering while the panel is closed does not reopen it. | Confirmed (button back after new game and after each load) |
+| V7 | The licence-gate read-back: on the user's licensed install the commit takes; the read-back logic still reports failure if it doesn't. | Confirmed (commits took; read-back logic covered by tests) |
 
 ## 13. Decisions (current behavior → rebuild default)
 
