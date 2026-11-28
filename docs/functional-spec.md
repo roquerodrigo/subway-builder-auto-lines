@@ -372,12 +372,15 @@ otherwise → `No line can be extended right now.`
   station already listed as an addition is not listed again (identity by station id,
   never by name). A station passed without stopping keeps its place in the base order and
   is shown as an addition ⟨D33⟩.
-- *Rendering*: one row per station, ≥ 30 px tall, a 16 px gutter with a 2 px vertical
-  rail in the line color (from the row center for the first row, to the row center for
-  the last), and a centered dot. Existing station: 8 px dot, background-colored fill,
-  2 px border in the line color, muted name. Addition: 11 px filled dot, bold name, row
-  background `rgba(127,127,127,.14)` with rounded corners, and a `New` tag (bold, 9 px, line
-  color, left margin). Line color = route `color`, fallback `#3b82f6`.
+- *Rendering* — the game's own route station list (Route Details): one 40 px row per
+  station (`text-xs`), a 20 px gutter and the name beside it (`pt-0.5 font-mta
+  font-bold`). A 4 px rail in the line color runs behind the dots, from the first dot's
+  center to the last one's. Each dot is 12 px, filled with the line color, centered 10 px
+  from the row top; every station but the first and last gets a 6 px `bg-secondary` hole,
+  so the rail never shows through it. Existing stations of an Extend list add
+  `text-muted-foreground` to the name; an addition keeps the full color and is followed by
+  a `New` tag (9 px, line color, 6 px left margin). Line color = route `color`, fallback
+  `#3b82f6`.
 
 **F2.3 Planning** (per line; pure; station level):
 - *Line stations* as in F2.2 (stops and stations passed without stopping).
