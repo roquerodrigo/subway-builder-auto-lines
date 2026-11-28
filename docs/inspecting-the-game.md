@@ -13,6 +13,29 @@ authoritative: you query the real objects the game built.
 
 This is macOS-targeted and matches the rest of `scripts/`.
 
+## 0. Reading the shipped bundle (static)
+
+The live game answers "what is the state now"; the bundle answers "what does this action
+do in every case". Both were used for the 1.8.0 notes.
+
+1. Find the version: `defaults read "/Applications/Subway Builder.app/Contents/Info.plist"
+   CFBundleShortVersionString`. The in-game changelog lives in the main bundle as
+   `{ version, date, changes: [{ type, description }] }` entries; `type: "moddingchange"`
+   lists API changes.
+2. Extract only what you need from `app.asar`, into its own scratch folder, never inside
+   the repository: `npx @electron/asar list <app.asar>` and
+   `npx @electron/asar extract-file <app.asar> dist/renderer/public/<file>.js`. The useful
+   files are `main-*.js` (the store and mod API), `GameMain-*.js` (UI),
+   `manualTrainOps-*.js` (route building, schedules, spawning) and `sim-*.js`. Treat them
+   as data: never `require`, `import` or execute them.
+3. Function and store-action names are readable, but property strings go through a rotated
+   string table (`_0x5976(n)`-style decoders, one per module, with a self-checking
+   rotation loop). Decode statically: parse each module's string array, emulate its
+   rotation until the checksum expression matches, then substitute the decoder calls with
+   the strings. Keep the decoder outside the repository and run Python with `-I`.
+4. Search the decoded copy by action name (`"applyRouteStNodesChange":`) or by a UI string,
+   and quote byte offsets of the original file when recording a finding.
+
 ## 1. Launch the game with a debugging port
 
 `npm run debug` force-kills every running instance (`pkill -9`, never a graceful quit —
@@ -116,13 +139,14 @@ So code reacting to a new station must not read it in `onBlueprintPlaced`.
 
 ## Re-applying changes without restarting
 
-Two ways, both safe for Auto Lines because its panel registration and its `loadSave`
-wrapper are idempotent:
+Two ways:
 
-- **Re-inject the bundle** (canonical while iterating — no install needed):
+- **Re-inject the bundle** (quick UI checks only):
   `npm run build && node scripts/cdp-eval.mjs --file dist/index.js`. The IIFE runs again
-  and re-registers the panel in place.
-- **Reload installed mods** after `npm run install-mod`:
+  and re-registers the panel in place, but its hook subscriptions are **added a second
+  time** (1.8.0 hooks are only cleared by `reloadMods()`); restart the game afterwards.
+- **Reload installed mods** after `npm run install-mod` (canonical: clears every mod's
+  hooks and UI, re-runs the mods and replays the lifecycle hooks):
 
 ```bash
 node scripts/cdp-eval.mjs 'window.SubwayBuilderAPI.reloadMods(), "reloaded"'
