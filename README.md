@@ -56,41 +56,44 @@ Both ends are planned at once, and a line long enough simply scrolls the list.
 2. Pick a group and the panel previews the line it would build: the group's **longest
    corridor**, stopping at bifurcations so a junction becomes a terminus rather than a
    pass-through.
-3. Click **Create line**. Lines are numbered 1, 2, 3… A branched group yields one valid
-   line; the rest is reported and stays available for another line.
+3. Click **Create line**. Lines are numbered 1, 2, 3… Where the group branches, pick
+   where the line continues; the stations it leaves out stay available for another line.
 
 ![The New line tab previewing the group Santo Amaro ↔ Berrini: five stations, a Change color control, and a Create line button. The previewed corridor is drawn on the map in the line's color.](docs/images/new-line-berrini.png)
 
 ## What it does under the hood
 
 - **Single-stop termini, no backtrack.** A line is a closed loop along tracks; the mod
-  lays it so the train reverses cleanly (one platform at each terminus, both in the
-  middle), never running through a junction or stopping twice at an end.
-- **Turnaround crossovers.** Without a crossover at a terminus the game throws "No
-  valid path found between station tracks". The mod fabricates a reversable
-  scissors-crossover diagonal at each terminus when one is missing, so trains can
-  reverse.
-- **Demand-based trains.** On create/extend it puts full ten-car trains on the line
-  (or as many cars as the train type takes) and sets its `trainSchedule` for
-  5 / 15 / 30 / 60-minute headways (peak / midday / off-peak / night) — computed from
-  the round-trip time those trains make — then spawns the current period's trains;
-  the game auto-spawns the rest as the time of day changes.
+  lays it so the train reverses cleanly (one platform at each terminus, one in each
+  direction in the middle), never running through a junction or stopping twice at an
+  end. Stations with any number of platforms are supported.
+- **Direct route commit.** Lines are written in one step through the game's own route
+  commit: the game is not paused, no "unsaved route changes" dialog appears, and the
+  schedule is held to the line's trains-per-hour limit.
+- **Turnaround crossovers.** A terminus needs a way for trains to reverse. When one is
+  missing, the mod adds a reversible crossover diagonal there, owned by its own track
+  group so it survives a reload.
+- **Demand-based service.** On create/extend it sets ten-car trains (held to what the
+  train type and the stations' platforms allow) and a schedule for
+  5 / 15 / 30 / 60-minute headways (peak / midday / off-peak / night), computed from the
+  line's round trip. The game then runs the trains itself. Timetable-mode lines get
+  their periods updated; in a save with yards, the mod reminds you to assign one.
 - **Free rolling stock.** A line only runs if the game has the cars and the fleet cap
-  for it, so the mod tops both up for free whenever they fall short — no purchase, no
-  money spent, and no "Not enough train cars" wall when lengthening a train.
-- **Service settings.** The **Settings** tab tunes all of it in-game: cars per train,
-  the headway of each period, and a switch that turns the whole thing off — with it
-  off, lines are still built and extended, they just come without trains. Settings
-  apply to the next line built or extended and survive a reload of the game.
-  **Apply to every line** puts them on the whole city at once, for the lines built
-  before you settled on your numbers.
+  for it, so the mod tops both up for free whenever they fall short — no money spent,
+  and no "Not enough train cars" wall when lengthening a train.
+- **Service settings, per save.** The **Settings** tab tunes all of it in-game: cars per
+  train, the headway of each period, and a switch that turns the whole thing off — with
+  it off, lines are still built and extended, they just come without a schedule.
+  Settings belong to the save you are playing: a new game starts from the defaults.
+  **Apply to every line** puts them on every line of the save at once.
 - **Per-line service.** The **Per line** tab gives a single line its own train length
   and headways, and shows what it actually runs today beside them. A line served this
-  way keeps its own service when it is later extended; typing the city-wide numbers
+  way keeps its own service when it is later extended; typing the save-wide numbers
   back in puts it on those again.
 
 None of this is in the public API. See
-[`docs/game-internals.md`](docs/game-internals.md) for the exact mechanisms.
+[`docs/game-internals.md`](docs/game-internals.md) for the exact mechanisms and
+[`docs/functional-spec.md`](docs/functional-spec.md) for the complete behavior.
 
 ## Development
 
@@ -113,21 +116,21 @@ subway-builder-auto-lines/
 ├── src/                  # the mod, in TypeScript (bundled to one index.js)
 │   ├── manifest.json
 │   ├── main.tsx          #   composition root
-│   ├── domain/           #   network, corridors, expansion + new-line planning
-│   ├── application/      #   the use cases
-│   ├── infrastructure/   #   the only code that touches the game/map/React
-│   ├── presentation/     #   the React panel
-│   └── shared/game/      #   typed game contracts
+│   ├── game/             #   typed 1.8.0 game contracts and the store handle
+│   ├── network/          #   track graph, adjacency, corridors, platform choice
+│   ├── crossover/        #   terminus crossover fabrication
+│   ├── extend/           #   extension planning and sequence splicing
+│   ├── newline/          #   orphan groups, corridors, new-line sequences, colors
+│   ├── service/          #   schedules, rolling stock, per-save settings, sorting
+│   ├── building/         #   extend/create pipelines through the route commit
+│   ├── application/      #   the facade the panel uses
+│   └── ui/               #   the React panel, map overlay and registration
 ├── scripts/              # dev workflow (Node, macOS)
-│   ├── build.mjs         #   esbuild → dist/index.js (one IIFE)
-│   ├── install-mod.mjs   #   copy the built mod into the game
-│   ├── package-release.mjs #  the ZIP + standalone manifest for a release
-│   ├── debug.mjs         #   relaunch the game with DevTools + a CDP port
-│   └── cdp-eval.mjs      #   evaluate JS in the running renderer (inspection)
 ├── tests/                # vitest + jsdom, mirrors src/ (90% coverage floor)
 ├── docs/
-│   ├── game-internals.md       # reverse-engineered game internals this mod uses
-│   └── inspecting-the-game.md  # how to inspect/drive the running game over CDP
+│   ├── functional-spec.md      # what the mod does, in full
+│   ├── game-internals.md       # the 1.8.0 game internals the mod relies on
+│   └── inspecting-the-game.md  # reading the game bundle and driving the live game
 └── package.json
 ```
 
@@ -154,10 +157,11 @@ node scripts/cdp-eval.mjs 'Object.keys(window.__subwayBuilder_storeCallbacks__.g
 ## Known limitations
 
 - macOS-only dev scripts.
-- The track/route/train internals are **undocumented** and version-specific; verify
-  against a new game version before trusting them.
+- The track/route/train internals are **undocumented** and version-specific (written
+  for game 1.8.0); verify against a new game version before trusting them.
 - New lines can only be made from stations with **no** line; branched groups need one
   line per corridor (run it again for the rest).
+- Yards are not assigned automatically.
 
 ## Support
 
