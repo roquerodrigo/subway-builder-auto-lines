@@ -92,28 +92,26 @@ describe('StationList', () => {
     { isAddition: true, name: 'Near', stationId: 'n' },
   ]
 
-  it('draws the rail between row centers with existing and added stops', () => {
+  it('follows the game\'s route list: a rail behind full end dots and ringed middle dots', () => {
     render(<StationList color="#d70000" items={items} variant="extension" />)
-    const rows = screen.getAllByRole('listitem')
-    const rail = (row: HTMLElement): CSSStyleDeclaration =>
-      (row.firstElementChild?.firstElementChild as HTMLElement).style
+    const rails = screen.getAllByTestId('station-rail')
     const dots = screen.getAllByTestId('station-dot')
 
-    expect([rail(rows[0]!).top, rail(rows[0]!).bottom]).toEqual(['50%', '0px'])
-    expect([rail(rows[2]!).top, rail(rows[2]!).bottom]).toEqual(['0px', '50%'])
-    expect(dots.map((dot) => dot.style.width)).toEqual(['11px', '8px', '11px'])
-    expect(dots[1]?.style.background).toBe('var(--background, #15171c)')
+    expect(rails.map((rail) => [rail.style.top, rail.style.bottom, rail.style.width]))
+      .toEqual([['10px', '0px', '4px'], ['0px', '0px', '4px'], ['0px', '30px', '4px']])
+    expect(dots.map((dot) => [dot.style.width, dot.style.zIndex])).toEqual([['12px', '1'], ['12px', '1'], ['12px', '1']])
+    expect(screen.getAllByTestId('station-dot-hole')).toHaveLength(1)
+    expect(dots[1]?.querySelector('[data-testid="station-dot-hole"]')?.className).toBe('bg-secondary')
     expect(screen.getAllByText('New')).toHaveLength(2)
-    expect(screen.getByText('Old').className).toBe('text-muted-foreground')
-    expect(screen.getByText('Far').className).toBe('font-bold')
-    expect((screen.getByText('Far').parentElement as HTMLElement).style.borderRadius).toBe('4px')
+    expect(screen.getByText('Old').className).toBe('pt-0.5 font-mta font-bold text-muted-foreground')
+    expect(screen.getByText('Far').className).toBe('pt-0.5 font-mta font-bold')
   })
 
-  it('shows a new line with square rows and no tag', () => {
-    render(<StationList color="#028800" items={[items[0]!, items[2]!]} variant="new-line" />)
+  it('shows a new line in full, with no tag', () => {
+    render(<StationList color="#028800" items={[items[0]!, { ...items[1]!, isAddition: false }, items[2]!]} variant="new-line" />)
 
     expect(screen.queryByText('New')).toBeNull()
-    expect((screen.getByText('Far').parentElement as HTMLElement).style.borderRadius).toBe('0px')
+    expect(screen.getByText('Old').className).toBe('pt-0.5 font-mta font-bold')
   })
 })
 

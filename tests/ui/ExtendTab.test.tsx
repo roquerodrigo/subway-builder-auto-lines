@@ -244,7 +244,7 @@ describe('Extend tab', () => {
 
     expect(isDisabled(actionButton('Extend'))).toBe(true)
     expect(isPresent('No extension possible for this line.')).toBe(false)
-    expect(screen.getAllByTestId('station-dot')[0]?.style.border).toBe('2px solid rgb(59, 130, 246)')
+    expect(screen.getAllByTestId('station-dot')[0]?.style.background).toBe('rgb(59, 130, 246)')
     expect(overlay.show).not.toHaveBeenCalled()
   })
 
