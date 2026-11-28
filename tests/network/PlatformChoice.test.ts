@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { backPlatform, nextPlatform, startPlatform } from '@/extend/PlatformChoice'
 import { networkSnapshot } from '@/network/NetworkSnapshot'
+import { backPlatform, nextPlatform, startPlatform } from '@/network/PlatformChoice'
 
 import type { NetworkSpec } from '../support/network'
 
+import { straightLine } from '../extend/fixtures'
 import { buildNetwork, networkOf, point } from '../support/network'
-import { straightLine } from './fixtures'
 
 const oneWayIntoX: NetworkSpec = {
   links: [{ between: ['y', 'x'], oneWay: true }],
