@@ -950,8 +950,9 @@ splice them one after the other, in endpoint order. The new terminus `ck` is the
 
 ### 7.4 Next bullet
 
-`1 + max(parseInt(bullet, 10))` over real routes with a parseable bullet (`"10X"` counts
-as 10); `1` when none. Passed to `generateRoute` with the color, so it is honored.
+The smallest positive integer that no real route's `parseInt(bullet, 10)` equals
+(`"10X"` counts as 10; unparseable bullets are ignored) ⟨D32⟩: a deleted line's number is
+reused before the count grows. Passed to `generateRoute` with the color, so it is honored.
 
 ### 7.5 Pruning per-line services
 
@@ -1221,6 +1222,7 @@ on them; record the outcome in game-internals.md.
 | D29 | The free car purchase is recorded as a `trainPurchase` expense in the game's finances although the money is restored. | Keep: `buyTrains` is the only action that raises the car stock; no player-facing note. |
 | D30 | Before a build the mod fabricates one straight reversible diagonal between the far ends of two terminus platforms. Trains turn through it as a hairpin a few meters wide, and it overrides a player who keeps Auto crossovers off to place crossovers themselves. | Never draw track: refuse the build and name the termini that fail the game's own crossover rule (§4.11, F9.1). |
 | D31 | A new line gets only a bullet and a color from a 64-color palette with no names, so the game shows it as `Line <bullet>`. | 25 named colors (F3.5); a new line is created with `fullName = "Line <bullet> - <color name>"`. |
+| D32 | The next bullet is the highest existing number + 1, so a deleted line's number is never reused (delete Line 1 while Line 2 exists and the next line is 3). | The smallest positive number no line uses (§7.4). |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,
