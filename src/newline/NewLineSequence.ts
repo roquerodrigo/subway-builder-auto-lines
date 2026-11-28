@@ -1,6 +1,6 @@
 import type { TrackNetwork } from '@/network/TrackNetwork'
 
-import { backPlatform, nextPlatform, startPlatform } from '@/newline/PlatformChoice'
+import { backPlatform, nextPlatform, startPlatform } from '@/network/PlatformChoice'
 
 export interface NewLineSequence {
   readonly firstPlatformId: string

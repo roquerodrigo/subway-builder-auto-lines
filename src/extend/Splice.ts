@@ -1,6 +1,6 @@
 import type { TrackNetwork } from '@/network/TrackNetwork'
 
-import { backPlatform, nextPlatform } from '@/extend/PlatformChoice'
+import { backPlatform, nextPlatform } from '@/network/PlatformChoice'
 
 export interface NewTerminus {
   readonly neighborId: string
