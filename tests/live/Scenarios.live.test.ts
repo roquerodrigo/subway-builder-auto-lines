@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { LineColorPalette } from '@/newline/LineColorPalette'
+
 import type { ExpectedFork, ExtendScenario, NewLineScenario, Scenario } from '../scenarios/ScenarioCatalog'
 import type { PanelSnapshot } from './PanelDriver'
 
@@ -10,6 +12,8 @@ import { PanelDriver } from './PanelDriver'
 
 interface LiveRoute {
   readonly bullet: string
+  readonly color: string
+  readonly fullName: null | string
   readonly stations: readonly string[]
   readonly timings: number
 }
@@ -102,6 +106,12 @@ function expectedForks(builder: LiveNetworkBuilder, forks: readonly ExpectedFork
     .sort()
 }
 
+function expectNamedAfterItsColor(route: LiveRoute | undefined): void {
+  const colorName = new LineColorPalette().nameOf(route?.color ?? '')
+  expect(colorName).toBeDefined()
+  expect(route?.fullName).toBe(`Line ${route?.bullet ?? '?'} - ${colorName ?? '?'}`)
+}
+
 async function failureToastsSince(since: number): Promise<Toast[]> {
   const { toasts } = await control.call<{ toasts: Toast[] }>('get_recent_toasts', { limit: 30 })
 
@@ -132,6 +142,8 @@ async function routesNamed(prefix: string): Promise<LiveRoute[]> {
       .filter((route) => route.tempParentId == null)
       .map((route) => ({
         bullet: route.bullet,
+        color: route.color,
+        fullName: route.fullName ?? null,
         stations: route.stNodes.map((platform) => nameOf.get(platform.id) ?? '?'),
         timings: route.stComboTimings?.length ?? 0,
       }))
@@ -165,7 +177,7 @@ async function runExtend(scenario: ExtendScenario): Promise<void> {
   const routes = await routesNamed(builder.nameOf('').trim())
   const lineRoute = routes.find((route) => route.stations.includes(builder.nameOf(line[0] ?? '')))
   const snapshot = await panel.openTab('Extend')
-  const lineLabel = `Line ${lineRoute?.bullet ?? '?'}`
+  const lineLabel = lineRoute?.fullName ?? `Line ${lineRoute?.bullet ?? '?'}`
   const growable = snapshot.selects[0]?.options ?? []
   if (scenario.expected.sequence === null) {
     expect(growable).not.toContain(lineLabel)
@@ -208,6 +220,7 @@ async function runNewLine(scenario: NewLineScenario): Promise<void> {
   const [route] = await routesNamed(builder.nameOf('').trim())
   expect(route).toBeDefined()
   expect(route?.timings).toBeGreaterThan(0)
+  expectNamedAfterItsColor(route)
   const acceptedSequences = [scenario.expected.sequence, ...(alternative === undefined ? [] : [alternative.sequence])]
   expect(route?.stations).toSatisfy((stations: string[]) =>
     acceptedSequences.some((sequence) => sameCycle(stations, named(builder, sequence))))
@@ -278,6 +291,7 @@ describe('terminus turnaround in the running game', () => {
     expect(created.text, created.text).toContain('Line created successfully!')
     const [route] = await routesNamed(builder.nameOf('').trim())
     expect(route?.timings).toBeGreaterThan(0)
+    expectNamedAfterItsColor(route)
     const expected = named(builder, scenario.expected.sequence)
     expect(route?.stations).toSatisfy((stations: string[]) => sameCycle(stations, expected))
     expect(await failureToastsSince(since)).toEqual([])
