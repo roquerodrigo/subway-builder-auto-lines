@@ -25,8 +25,8 @@ export function scenarioIndex(scenarios: readonly Scenario[]): string {
     'Station positions use the grid of the functional spec §12.1 (one unit ≈ 1 km).',
     '',
     'Legend: grey = track · blue = existing line · orange = stops laid by the mod · dashed =',
-    'branches offered but not chosen · green ring = station served by another line · square =',
-    'pocket station.',
+    'branches offered but not chosen · green ring = station served by another line · dashed',
+    'orange ring = station the line passed without stopping · square = pocket station.',
     '',
     ...sections.flatMap((section) => [section, '']),
   ].join('\n')
@@ -38,6 +38,14 @@ function choiceText(choices: Readonly<Record<string, string>> | undefined): stri
   return entries.length === 0
     ? 'none'
     : entries.map(([fork, choice]) => `${choice.toUpperCase()} at ${fork.toUpperCase()}`).join(', ')
+}
+
+function endpointsText(endpoints: readonly string[], fillsIn: boolean): string {
+  if (endpoints.length > 0) {
+    return endpoints.join('; ')
+  }
+
+  return fillsIn ? 'none' : 'none — the line is not offered'
 }
 
 function expectationLines(scenario: Scenario): string[] {
@@ -62,8 +70,9 @@ function expectationLines(scenario: Scenario): string[] {
   })
 
   return [
-    `- **Existing line:** ${route(expected.line)}`,
-    `- **Endpoints:** ${endpoints.length === 0 ? 'none — the line is not offered' : endpoints.join('; ')}`,
+    `- **Existing line:** ${route(expected.line)}${expected.stops === undefined ? '' : `, stopping only at ${expected.stops.map((id) => id.toUpperCase()).join(', ')}`}`,
+    ...(expected.skipped === undefined ? [] : [`- **Passed without stopping:** ${route(expected.skipped)}`]),
+    `- **Endpoints:** ${endpointsText(endpoints, expected.skipped !== undefined)}`,
     `- **Choices:** ${choiceText(expected.choices)}`,
     `- **Stops laid:** ${expected.sequence === null ? 'unchanged' : route(expected.sequence)}`,
   ]

@@ -8,11 +8,13 @@ const TRACK_COLOR = '#c7ccd6'
 const EXISTING_COLOR = '#2563eb'
 const RESULT_COLOR = '#f97316'
 const OPTION_COLOR = '#9ca3af'
+const TITLE_CHARACTER_WIDTH = 10
 
 export interface ScenarioOutcome {
   readonly existing: readonly string[]
   readonly options: readonly (readonly string[])[]
   readonly result: readonly string[]
+  readonly skipped?: readonly string[]
 }
 
 interface Point {
@@ -28,7 +30,10 @@ export function scenarioDiagram(scenario: Scenario, outcome: ScenarioOutcome): s
   const norths = [...grid.values()].map(([, north]) => north ?? 0)
   const minEast = Math.min(...easts)
   const maxNorth = Math.max(...norths)
-  const width = (Math.max(...easts) - minEast) * UNIT + MARGIN * 2
+  const width = Math.max(
+    (Math.max(...easts) - minEast) * UNIT + MARGIN * 2,
+    scenario.title.length * TITLE_CHARACTER_WIDTH + MARGIN * 2,
+  )
   const height = (maxNorth - Math.min(...norths)) * UNIT + MARGIN * 2 + TITLE_HEIGHT
   const toPoint = (east: number, north: number): Point => ({
     x: round((east - minEast) * UNIT + MARGIN),
@@ -64,10 +69,13 @@ export function scenarioDiagram(scenario: Scenario, outcome: ScenarioOutcome): s
     const point = at(spec.id)
     const pocket = spec.noBoarding === true
     const otherLine = spec.routeIds?.some((routeId) => routeId !== 'route-1') === true
+    const passed = outcome.skipped?.includes(spec.id) === true
+    const ringColor = otherLine ? '#16a34a' : '#374151'
+    const stroke = passed ? RESULT_COLOR : ringColor
     const shape = pocket
       ? `<rect x="${point.x - 8}" y="${point.y - 8}" width="16" height="16" fill="#ffffff" stroke="#6b7280" stroke-width="3"/>`
-      : `<circle cx="${point.x}" cy="${point.y}" r="9" fill="#ffffff" stroke="${otherLine ? '#16a34a' : '#374151'}" stroke-width="${otherLine ? 5 : 3}"/>`
-    const label = `<text x="${point.x + 12}" y="${point.y - 12}" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111827">${spec.id.toUpperCase()}${spec.platforms === 1 ? ' (1 platform)' : ''}${pocket ? ' (pocket)' : ''}</text>`
+      : `<circle cx="${point.x}" cy="${point.y}" r="9" fill="#ffffff" stroke="${stroke}" stroke-width="${otherLine || passed ? 5 : 3}"${passed ? ' stroke-dasharray="4 3"' : ''}/>`
+    const label = `<text x="${point.x + 12}" y="${point.y - 12}" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111827">${spec.id.toUpperCase()}${spec.platforms === 1 ? ' (1 platform)' : ''}${pocket ? ' (pocket)' : ''}${passed ? ' (passed)' : ''}</text>`
 
     return shape + label
   })

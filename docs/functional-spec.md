@@ -361,7 +361,8 @@ otherwise → `No line can be extended right now.`
 
 **F2.2 Station list.** Below the picker, the whole line plus its additions:
 - *Base order*: `order(line stations)` — let *line stations* be the stations of
-  `route.stNodes` in first-occurrence order; neighbors = `neighborsWithin(s, line
+  `route.stNodes` in first-occurrence order followed by the stations it passes without
+  stopping (§7.3a, first-pass order); neighbors = `neighborsWithin(s, line
   stations)`; start = the first station with ≤ 1 such neighbor (else the first station);
   depth-first preorder visiting neighbors in order; then any unreached station in order,
   each with its own DFS ⟨D13⟩.
@@ -369,7 +370,8 @@ otherwise → `No line can be extended right now.`
   stations. For the first station of the base order, its additions are listed **before**
   it, outermost first (i.e. reversed); for any other station, **right after** it. A
   station already listed as an addition is not listed again (identity by station id,
-  never by name).
+  never by name). A station passed without stopping keeps its place in the base order and
+  is shown as an addition ⟨D33⟩.
 - *Rendering*: one row per station, ≥ 30 px tall, a 16 px gutter with a 2 px vertical
   rail in the line color (from the row center for the first row, to the row center for
   the last), and a centered dot. Existing station: 8 px dot, background-colored fill,
@@ -378,8 +380,10 @@ otherwise → `No line can be extended right now.`
   color, left margin). Line color = route `color`, fallback `#3b82f6`.
 
 **F2.3 Planning** (per line; pure; station level):
-- *Line stations* as in F2.2.
-- *Endpoints*: each line station, in order, with `|neighborsWithin(s, line stations)|
+- *Line stations* as in F2.2 (stops and stations passed without stopping).
+- *Passed stations*: the stations of §7.3a, listed in base order. Each is offered back in
+  place: it needs no choice and is always part of the build ⟨D33⟩.
+- *Endpoints*: each **stop** station, in order, with `|neighborsWithin(s, line stations)|
   ≤ 1`, that exists in the index.
 - Endpoints are walked in order with one shared `visited`, initially the line stations;
   after an endpoint is planned, its automatic stations and every station of its fork
@@ -393,10 +397,12 @@ otherwise → `No line can be extended right now.`
   - 0 candidates → stop. ≥ 2 → **fork** at `c` (F2.4), stop. Exactly 1 (`x`): record `x`
     as an automatic station, add it to `visited`, `c = x`; repeat. No length cap.
   - An endpoint is part of the plan only if it gained at least one station or has a fork.
-- *Has action* ⇔ some endpoint gained a station or has a fork.
+- *Has action* ⇔ some station is passed without stopping, or some endpoint gained a
+  station or has a fork.
 - *Chain* of an endpoint for given choices = its automatic stations, then the chosen
-  branch's stations. The closed sequence the plan produces is the splice of §7.3 applied
-  to the route for every endpoint with a non-empty chain ⟨D6⟩.
+  branch's stations. The closed sequence the plan produces is the route with its passed
+  platforms filled in (§7.3a), then the splice of §7.3 applied for every endpoint with a
+  non-empty chain ⟨D6⟩.
 
 **F2.4 Forks.** Branches = `leafPaths(c, s ↦ candidates(s), visited)` with the endpoint's
 `visited` at the fork, no fold test. Each branch → an option `{ terminus name and id,
@@ -416,7 +422,7 @@ action. Pipeline P1 (§6). Messages:
 |---|---|---|
 | Refused: the player has a route or track edit open ⟨D7⟩ | `Finish or discard your route or track edit first.` | — |
 | The network changed since the plan was shown ⟨D12⟩ | `The network changed — check the plan and try again.` | — |
-| Nothing to add (fork left unresolved, no automatic stations) | `Pick a branch at the fork.` | — |
+| Nothing to add (no passed station, fork left unresolved, no automatic stations) | `Pick a branch at the fork.` | — |
 | A new terminus cannot turn trains back (F9.1); fork choices kept | `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` | — |
 | Committed and grew | `Line extended` | `Line extended!` |
 | Did not grow | `Could not extend.` | — |
@@ -431,7 +437,9 @@ action and the status is empty ⟨D15⟩.
 
 **F2.6 Map.** F8 with the line's color, one polyline per planned endpoint: `railPath(
 [endpoint, automatic stations…, chosen branch stations…])` and a dot on each of those
-stations, both only when that list has ≥ 2 stations. The existing line is not drawn.
+stations, both only when that list has ≥ 2 stations. Then, for every run of passed
+stations in the base order, `railPath([stop before, passed…, stop after])` and a dot on
+each passed station. The rest of the existing line is not drawn.
 
 **F2.7 Staleness.** The plan is computed when the line is selected (or on refresh) and is
 the one applied ⟨D12⟩.
@@ -852,9 +860,10 @@ Steps run in order; each failure branch is named.
    your route or track edit first.`, stop ⟨D7⟩.
 2. Re-plan from the fresh store; if the plan differs from the one shown (F2.7), refresh and
    stop ⟨D12⟩.
-3. No endpoint has a non-empty chain → result *nothing to add*.
-4. `seq` = the platform ids of the route's fresh `stNodes` with every endpoint's chain
-   spliced in (§7.3); remember `before` = its current distinct platform ids.
+3. No station is passed without stopping and no endpoint has a non-empty chain → result
+   *nothing to add*.
+4. `seq` = the platform ids of the route's fresh `stNodes`, filled in (§7.3a), with every
+   endpoint's chain spliced in (§7.3); remember `before` = its current distinct platform ids.
 5. `stranded(last station of every non-empty chain)` (§4.11) non-empty → result *no
    turnaround* naming them, stop (F9.1).
 6. Map `seq` to platform objects from the fresh `store.stNodes`;
@@ -932,6 +941,18 @@ Outbound: `o1 = start(s1, s2)`, `o2 = next(o1, s2)`, `o(i+1) = next(oi, s(i+1))`
 Return: `ri = back(si, oi, s(i−1))` for `i = n−1 … 2`.
 Sequence: `[o1, o2, …, on, r(n−1), …, r2, o1]` (n = 2: `[o1, o2, o1]`).
 Every middle station appears twice and each terminus once.
+
+### 7.3a Stations passed without stopping (`route`)
+
+For each leg `i` (`0 … |stNodes| − 2`) whose `route.stCombos[i]` has `startStNodeId =
+stNodes[i].id` and `endStNodeId = stNodes[i+1].id` (other legs, and routes without
+`stCombos`, contribute nothing): walk `stCombos[i].path` in order, map each edge's
+`trackId` to the platform listing it in its `trackIds`, and keep the platforms whose
+station is not a stop of the route, not a pocket station and whose platform is not a yard
+(`isYard`); per leg keep only the first platform of each station. Those are the platforms
+the trains already run through on that leg. *Filled-in route* = `stNodes` with each leg's
+kept platforms inserted after `stNodes[i]`, in path order; the build uses exactly those
+platforms, so both directions keep their own tracks.
 
 ### 7.3 Splice (`route`, terminus `T`, chain `c1 … ck`)
 
@@ -1223,6 +1244,7 @@ on them; record the outcome in game-internals.md.
 | D30 | Before a build the mod fabricates one straight reversible diagonal between the far ends of two terminus platforms. Trains turn through it as a hairpin a few meters wide, and it overrides a player who keeps Auto crossovers off to place crossovers themselves. | Never draw track: refuse the build and name the termini that fail the game's own crossover rule (§4.11, F9.1). |
 | D31 | A new line gets only a bullet and a color from a 64-color palette with no names, so the game shows it as `Line <bullet>`. | 25 named colors (F3.5); a new line is created with `fullName = "Line <bullet> - <color name>"`. |
 | D32 | The next bullet is the highest existing number + 1, so a deleted line's number is never reused (delete Line 1 while Line 2 exists and the next line is 3). | The smallest positive number no line uses (§7.4). |
+| D33 | A line that runs through stations without stopping is planned as if its stops were two separate ends: Extend offers the first passed station as a dead-end branch beyond one stop (A → B → A → D) and never the others. | Read the stations each leg passes from the route's own paths (§7.3a) and offer them back in place, on the platforms the trains already use; ends grow from the stops as before. |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,

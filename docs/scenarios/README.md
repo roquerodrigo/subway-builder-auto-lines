@@ -6,8 +6,8 @@ Every diagram and expectation below is asserted by the test suite; run
 Station positions use the grid of the functional spec §12.1 (one unit ≈ 1 km).
 
 Legend: grey = track · blue = existing line · orange = stops laid by the mod · dashed =
-branches offered but not chosen · green ring = station served by another line · square =
-pocket station.
+branches offered but not chosen · green ring = station served by another line · dashed
+orange ring = station the line passed without stopping · square = pocket station.
 
 ## Straight line
 
@@ -292,3 +292,31 @@ A pocket station past the terminus is never a candidate, so the line cannot reac
 - **Endpoints:** none — the line is not offered
 - **Choices:** none
 - **Stops laid:** unchanged
+
+## Stations passed without stopping
+
+`extend-skipped-stops` — Extend
+
+The line runs from A to D but stops only at its ends: B and C are passed without stopping. They are offered back in place, on the platforms the trains already run through.
+
+![Stations passed without stopping](extend-skipped-stops.svg)
+
+- **Existing line:** A → B → C → D, stopping only at A, D
+- **Passed without stopping:** B → C
+- **Endpoints:** none
+- **Choices:** none
+- **Stops laid:** A → B → C → D → C → B → A
+
+## A passed station and a growing end
+
+`extend-skipped-stop-and-end` — Extend
+
+The line passes B without stopping and the corridor goes on past C: B is filled in and the far end grows to D in one go.
+
+![A passed station and a growing end](extend-skipped-stop-and-end.svg)
+
+- **Existing line:** A → B → C, stopping only at A, C
+- **Passed without stopping:** B
+- **Endpoints:** C adds D
+- **Choices:** none
+- **Stops laid:** A → B → C → D → C → B → A

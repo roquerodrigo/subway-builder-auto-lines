@@ -46,6 +46,30 @@ describe('LineExtender', () => {
     expect(sortLines).toHaveBeenCalled()
   })
 
+  it('stops at the stations the line passed without stopping, needing no new crossover', async () => {
+    const state = buildNetwork({
+      links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }, { between: ['c', 'd'] }],
+      stations: [
+        { at: point(0, 0), id: 'a' },
+        { at: point(1, 0), id: 'b' },
+        { at: point(2, 0), id: 'c' },
+        { at: point(3, 0), id: 'd' },
+      ],
+    })
+    const route = routeOver(state, ['a#1', 'd#1', 'a#1'], 'route-1', { 0: ['b#1', 'c#1'], 1: ['c#2', 'b#2'] })
+    const game = fakeGame({ ...state, routes: [route] })
+    const dependencies = {
+      coordinatePrecision: () => undefined,
+      ordering: { sortLines: vi.fn() },
+      provisioner: { provision: vi.fn(() => ({ yardNote: null })) },
+      store: game,
+    }
+    const shown = planExtension(game.state(), networkSnapshot(game.state()), route)
+    const outcome = await new LineExtender(dependencies, new DirectRouteCommitter(game)).extend('route-1', shown, {})
+    expect(outcome).toEqual({ kind: 'extended', yardNote: null })
+    expect(game.appliedSequences).toEqual([['a#1', 'b#1', 'c#1', 'd#1', 'c#2', 'b#2', 'a#1']])
+  })
+
   it('refuses without committing when the new terminus has no crossover nearby', async () => {
     const { dependencies, game, provision, shown } = straightGame({}, [])
     const outcome = await new LineExtender(dependencies, new DirectRouteCommitter(game)).extend('route-1', shown, {})

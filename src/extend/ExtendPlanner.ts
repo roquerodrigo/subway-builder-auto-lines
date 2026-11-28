@@ -4,6 +4,7 @@ import type { Route } from '@/game/Route'
 import type { TrackNetwork } from '@/network/TrackNetwork'
 
 import { candidatesFrom, forkAt } from '@/extend/ExtensionCandidates'
+import { skippedStationIds, skippedStops } from '@/extend/SkippedStops'
 import { lineOrder } from '@/network/Corridor'
 
 export function growableRoutes<LineRoute extends Route>(
@@ -27,12 +28,13 @@ export function lineStationsOf(network: TrackNetwork, route: Route): string[] {
 }
 
 export function planExtension(_state: GameState, network: TrackNetwork, route: Route): ExtendPlan {
-  const lineStations = lineStationsOf(network, route)
-  const lineStationSet = new Set(lineStations)
+  const stops = lineStationsOf(network, route)
+  const skipped = skippedStationIds(network, skippedStops(network, route))
+  const lineStationSet = new Set([...stops, ...skipped])
   const neighborsInLine = (stationId: string): string[] => network.neighborsWithin(stationId, lineStationSet)
-  const visited = new Set(lineStations)
+  const visited = new Set(lineStationSet)
   const endpoints: PlanEndpoint[] = []
-  for (const stationId of lineStations) {
+  for (const stationId of stops) {
     if (neighborsInLine(stationId).length > 1 || !network.index.stationById.has(stationId)) {
       continue
     }
@@ -42,11 +44,15 @@ export function planExtension(_state: GameState, network: TrackNetwork, route: R
     }
   }
 
+  const lineStationIds = lineOrder([...lineStationSet], neighborsInLine)
+  const skippedSet = new Set(skipped)
+
   return {
     endpoints,
-    hasAction: endpoints.length > 0,
-    lineStationIds: lineOrder(lineStations, neighborsInLine),
+    hasAction: endpoints.length > 0 || skipped.length > 0,
+    lineStationIds,
     routeId: route.id,
+    skippedStationIds: lineStationIds.filter((stationId) => skippedSet.has(stationId)),
   }
 }
 

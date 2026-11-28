@@ -8,6 +8,7 @@ export class StationIndex {
     readonly coordinateKey: CoordinateKey,
     readonly platformById: ReadonlyMap<string, StationNode>,
     readonly platformByKey: ReadonlyMap<string, StationNode>,
+    readonly platformOfTrack: ReadonlyMap<string, string>,
     readonly stationOfPlatform: ReadonlyMap<string, string>,
     readonly stationById: ReadonlyMap<string, Station>,
   ) {}
@@ -15,11 +16,15 @@ export class StationIndex {
   static build(state: GameState, coordinateKey: CoordinateKey): StationIndex {
     const platformById = new Map<string, StationNode>()
     const platformByKey = new Map<string, StationNode>()
+    const platformOfTrack = new Map<string, string>()
     const stationOfPlatform = new Map<string, string>()
     const stationById = new Map<string, Station>()
     for (const platform of state.stNodes ?? []) {
       platformById.set(platform.id, platform)
       platformByKey.set(coordinateKey(platform.center), platform)
+      for (const trackId of platform.trackIds ?? []) {
+        platformOfTrack.set(trackId, platform.id)
+      }
     }
     for (const station of state.stations ?? []) {
       stationById.set(station.id, station)
@@ -28,7 +33,7 @@ export class StationIndex {
       }
     }
 
-    return new StationIndex(coordinateKey, platformById, platformByKey, stationOfPlatform, stationById)
+    return new StationIndex(coordinateKey, platformById, platformByKey, platformOfTrack, stationOfPlatform, stationById)
   }
 
   isPocket(stationId: string): boolean {

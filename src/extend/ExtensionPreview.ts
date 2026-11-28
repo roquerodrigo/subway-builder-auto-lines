@@ -21,6 +21,11 @@ export function extensionDrawing(
     lines.push(network.railPath(path))
     stations.push(...path.map((stationId) => network.index.position(stationId)).filter((at) => at !== undefined))
   }
+  for (const run of skippedRuns(plan)) {
+    lines.push(network.railPath(run))
+    const passed = run.slice(1, -1).map((stationId) => network.index.position(stationId))
+    stations.push(...passed.filter((at) => at !== undefined))
+  }
 
   return lines.length === 0 ? null : { color, lines, stations }
 }
@@ -30,6 +35,7 @@ export function extensionStationList(
   network: TrackNetwork,
   choices: ForkChoices,
 ): StationListItem[] {
+  const skipped = new Set(plan.skippedStationIds)
   const additionsAt = new Map(plan.endpoints.map((endpoint) => [endpoint.stationId, chainOf(endpoint, choices)]))
   const items: StationListItem[] = []
   const listed = new Set<string>()
@@ -45,9 +51,27 @@ export function extensionStationList(
     const isFirst = stationId === firstStationId
     const rows = isFirst ? [...[...additions].reverse(), stationId] : [stationId, ...additions]
     for (const rowStationId of rows) {
-      list(rowStationId, rowStationId !== stationId)
+      list(rowStationId, rowStationId !== stationId || skipped.has(stationId))
     }
   }
 
   return items
+}
+
+function skippedRuns(plan: ExtendPlan): string[][] {
+  const skipped = new Set(plan.skippedStationIds)
+  const runs: string[][] = []
+  let run: string[] = []
+  for (const stationId of plan.lineStationIds) {
+    if (skipped.has(stationId)) {
+      run.push(stationId)
+      continue
+    }
+    if (run.length > 0) {
+      runs.push([...run, stationId])
+    }
+    run = [stationId]
+  }
+
+  return runs.filter((candidate) => candidate.some((stationId) => skipped.has(stationId)))
 }

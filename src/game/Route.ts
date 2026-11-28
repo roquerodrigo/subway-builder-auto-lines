@@ -8,6 +8,7 @@ export interface Route {
   readonly fullName?: string
   readonly id: string
   readonly shape?: string
+  readonly stCombos?: readonly RouteLeg[]
   readonly stComboTimings?: readonly StComboTiming[]
   readonly stNodes: readonly StationNode[]
   readonly tempParentId?: null | string
@@ -16,6 +17,16 @@ export interface Route {
   readonly trainType?: string
   readonly yardAssignments?: readonly YardAssignment[]
   readonly yardId?: null | string
+}
+
+export interface RouteLeg {
+  readonly endStNodeId: string
+  readonly path: readonly RouteLegEdge[]
+  readonly startStNodeId: string
+}
+
+export interface RouteLegEdge {
+  readonly trackId: string
 }
 
 export interface StComboTiming {
