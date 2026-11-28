@@ -203,7 +203,9 @@ describe('Extend tab', () => {
     fireEvent.click(actionButton('Extend'))
 
     await screen.findByText('Line extended')
-    expect(valueOf('Line to extend')).toBe('2')
+    await waitFor(() => {
+      expect(valueOf('Line to extend')).toBe('2')
+    })
     expect(stationRows()).toEqual(['X', 'Y', 'ZNew'])
   })
 
