@@ -51,6 +51,7 @@ export interface GameState {
 export interface GenerateRouteOptions {
   readonly customBullet?: string
   readonly customColor?: string
+  readonly customFullName?: string
   readonly customShape?: string
 }
 

@@ -43,7 +43,7 @@ function bootstrap(): void {
     actions: new ServiceActions(store, settings, provisioner, sorter),
     api,
     coordinatePrecision,
-    creator: new LineCreator(buildDependencies, committer),
+    creator: new LineCreator(buildDependencies, committer, palette),
     extender: new LineExtender(buildDependencies, committer),
     palette,
     settings,

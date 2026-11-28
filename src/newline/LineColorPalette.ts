@@ -1,29 +1,55 @@
-export const LINE_COLORS: readonly string[] = `
-#d70000 #028800 #b600ff #06acc6 #98ff00 #ffa530 #ff8fc8 #79525f
-#00fecf #b0a5ff #94ad84 #9a6900 #376a62 #d3008c #fef590 #c86f66
-#9ee3ff #00c946 #a977ad #b8bb02 #f4c0b1 #ff28fd #f3ceff #009f7d
-#ff6200 #56652b #963f1f #91318f #ff3465 #a0e492 #8d9bb2 #829126
-#ae093f #78c7bb #bc9258 #e58fff #72b9ff #c6a5c1 #ff9171 #d3c37d
-#bdeedb #6b8568 #926e56 #f9ff00 #bac2e0 #ad577d #ffce03 #ff4ab1
-#c25703 #5d8c90 #c244bd #007540 #ba6ffe #00d494 #00ff76 #49a251
-#cc9891 #00ebee #db7e01 #f8758a #b99600 #c94248 #00d0fa #765827
-`.trim().split(/\s+/)
+export interface LineColor {
+  readonly hex: string
+  readonly name: string
+}
+
+export const LINE_COLORS: readonly LineColor[] = [
+  { hex: '#2f6fe4', name: 'Blue' },
+  { hex: '#028800', name: 'Green' },
+  { hex: '#d70000', name: 'Red' },
+  { hex: '#ffce03', name: 'Yellow' },
+  { hex: '#b600ff', name: 'Purple' },
+  { hex: '#ff6200', name: 'Orange' },
+  { hex: '#ae093f', name: 'Ruby' },
+  { hex: '#06acc6', name: 'Turquoise' },
+  { hex: '#00c946', name: 'Emerald' },
+  { hex: '#ff9171', name: 'Coral' },
+  { hex: '#009f7d', name: 'Jade' },
+  { hex: '#8d9bb2', name: 'Silver' },
+  { hex: '#b99600', name: 'Gold' },
+  { hex: '#72b9ff', name: 'Sky' },
+  { hex: '#ff4ab1', name: 'Pink' },
+  { hex: '#9a6900', name: 'Bronze' },
+  { hex: '#98ff00', name: 'Lime' },
+  { hex: '#ff28fd', name: 'Magenta' },
+  { hex: '#b0a5ff', name: 'Lilac' },
+  { hex: '#963f1f', name: 'Brown' },
+  { hex: '#829126', name: 'Olive' },
+  { hex: '#00fecf', name: 'Aqua' },
+  { hex: '#ffa530', name: 'Amber' },
+  { hex: '#ff3465', name: 'Rose' },
+  { hex: '#91318f', name: 'Plum' },
+]
 
 export class LineColorPalette {
-  constructor(readonly colors: readonly string[] = LINE_COLORS) {}
+  constructor(readonly colors: readonly LineColor[] = LINE_COLORS) {}
+
+  nameOf(hex: string): string | undefined {
+    return this.colors.find((color) => sameColor(color.hex, hex))?.name
+  }
 
   next(current: string): string {
-    const position = this.colors.findIndex((color) => sameColor(color, current))
+    const position = this.colors.findIndex((color) => sameColor(color.hex, current))
 
-    return this.colors[(position + 1) % this.colors.length] as string
+    return (this.colors[(position + 1) % this.colors.length] as LineColor).hex
   }
 
   pick(usedColors: Iterable<string | undefined>, random: () => number = Math.random): string {
     const used = new Set([...usedColors].map((color) => color?.toLowerCase()))
-    const unused = this.colors.filter((color) => !used.has(color.toLowerCase()))
+    const unused = this.colors.filter((color) => !used.has(color.hex.toLowerCase()))
     const pool = unused.length > 0 ? unused : this.colors
 
-    return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] as string
+    return (pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] as LineColor).hex
   }
 }
 

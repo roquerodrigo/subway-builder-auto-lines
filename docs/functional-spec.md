@@ -495,19 +495,38 @@ option in order, identified by leaf id.
 - Browsing MUST NOT create a route, open a game preview or change any store state; the
   only visible effect is the map overlay (F8).
 
-**F3.5 Color.** The palette is exactly these 64 colors, in this order (Glasbey
-`bw_minc_20_minl_30` subset, readable on the dark map):
+**F3.5 Color.** The palette is exactly these 25 named colors, in this order ⟨D31⟩ — distinct
+on the dark map, each with a plain name the line is called by (F3.6):
 
-```
-#d70000 #028800 #b600ff #06acc6 #98ff00 #ffa530 #ff8fc8 #79525f
-#00fecf #b0a5ff #94ad84 #9a6900 #376a62 #d3008c #fef590 #c86f66
-#9ee3ff #00c946 #a977ad #b8bb02 #f4c0b1 #ff28fd #f3ceff #009f7d
-#ff6200 #56652b #963f1f #91318f #ff3465 #a0e492 #8d9bb2 #829126
-#ae093f #78c7bb #bc9258 #e58fff #72b9ff #c6a5c1 #ff9171 #d3c37d
-#bdeedb #6b8568 #926e56 #f9ff00 #bac2e0 #ad577d #ffce03 #ff4ab1
-#c25703 #5d8c90 #c244bd #007540 #ba6ffe #00d494 #00ff76 #49a251
-#cc9891 #00ebee #db7e01 #f8758a #b99600 #c94248 #00d0fa #765827
-```
+| # | Color | Name |
+|---|---|---|
+| 1 | `#2f6fe4` | Blue |
+| 2 | `#028800` | Green |
+| 3 | `#d70000` | Red |
+| 4 | `#ffce03` | Yellow |
+| 5 | `#b600ff` | Purple |
+| 6 | `#ff6200` | Orange |
+| 7 | `#ae093f` | Ruby |
+| 8 | `#06acc6` | Turquoise |
+| 9 | `#00c946` | Emerald |
+| 10 | `#ff9171` | Coral |
+| 11 | `#009f7d` | Jade |
+| 12 | `#8d9bb2` | Silver |
+| 13 | `#b99600` | Gold |
+| 14 | `#72b9ff` | Sky |
+| 15 | `#ff4ab1` | Pink |
+| 16 | `#9a6900` | Bronze |
+| 17 | `#98ff00` | Lime |
+| 18 | `#ff28fd` | Magenta |
+| 19 | `#b0a5ff` | Lilac |
+| 20 | `#963f1f` | Brown |
+| 21 | `#829126` | Olive |
+| 22 | `#00fecf` | Aqua |
+| 23 | `#ffa530` | Amber |
+| 24 | `#ff3465` | Rose |
+| 25 | `#91318f` | Plum |
+
+Color names compare case-insensitively; a color outside the palette has no name.
 
 - *Pick*: pool = palette colors not used (case-insensitive) by any route in the store
   (temp routes included); empty pool → whole palette; index =
@@ -855,7 +874,8 @@ A throw in 4–9 reaches the UI as `Error: <message>`.
 3. `stranded([path[0], path[last]])` (§4.11) non-empty → result *no turnaround* naming
    them, stop before any route is generated (F9.1).
 4. `route = generateRoute({ customBullet: next bullet (§7.4), customColor: color,
-   customShape: "square" })`; missing action or no result → throw `generateRoute is
+   customShape: "square", customFullName: "Line <bullet> - <color name>" })` — the name
+   from F3.5; no `customFullName` when the color has none ⟨D31⟩; missing action or no result → throw `generateRoute is
    unavailable`. Map `seq` to platform objects from the fresh `store.stNodes`.
 5. Dry run as P1 step 6; failure → `deleteRoute(route.id)`, false.
 6. Commit as P1 step 7; failure → `deleteRoute(route.id)`, false.
@@ -1000,6 +1020,7 @@ The first table is today's text. A rebuild uses it with the replacements of §8.
 | D15 | `No extension possible for this line.` | removed |
 | D25 | — | `<label> has no yard — assign one in the line panel for its trains to run.` (appended to the status of Create, Extend and both Apply actions) |
 | D2 | — | `Loading this save's settings…` (Settings and Per line, while the save's settings load) |
+| D31 | — | `Line <bullet> - <color name>` (the `fullName` of every new line, e.g. `Line 1 - Blue`) |
 | D30 | — | `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` (status, Extend and New line) |
 | D17 | `… A line given its own headways in the Headways tab keeps them.` | `… A line given its own service in the Per line tab keeps it.` |
 
@@ -1199,6 +1220,7 @@ on them; record the outcome in game-internals.md.
 | D28 | Pocket stations (`noBoarding`, 1.8.0) are treated as ordinary stations. | Excluded from new-line groups and extension candidates. |
 | D29 | The free car purchase is recorded as a `trainPurchase` expense in the game's finances although the money is restored. | Keep: `buyTrains` is the only action that raises the car stock; no player-facing note. |
 | D30 | Before a build the mod fabricates one straight reversible diagonal between the far ends of two terminus platforms. Trains turn through it as a hairpin a few meters wide, and it overrides a player who keeps Auto crossovers off to place crossovers themselves. | Never draw track: refuse the build and name the termini that fail the game's own crossover rule (§4.11, F9.1). |
+| D31 | A new line gets only a bullet and a color from a 64-color palette with no names, so the game shows it as `Line <bullet>`. | 25 named colors (F3.5); a new line is created with `fullName = "Line <bullet> - <color name>"`. |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,
@@ -1207,7 +1229,7 @@ per (tab entry, selection, refresh), never per render; on the reference city (S�
 ## 14. Out of scope
 
 Not implemented: removing stations from a line, shortening, deleting or merging lines,
-naming lines (`fullName`), drawing track or stations (crossovers included, F9.1), choosing a train type (routes keep the game's default, treated as `heavy-metro`
+renaming lines (only a new line is named, P2), drawing track or stations (crossovers included, F9.1), choosing a train type (routes keep the game's default, treated as `heavy-metro`
 when absent), assigning yards, editing timetable periods beyond F4.4, multiplayer and
 competitive modes (company-scoped inventories), daily challenges, localization (English
 only), undo.

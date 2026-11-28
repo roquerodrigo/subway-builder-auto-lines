@@ -44,6 +44,7 @@ export function fakeGame(initial: GameState, options: FakeGameOptions = {}): Fak
       const route: Route = {
         bullet: generateOptions.customBullet ?? 'A',
         color: generateOptions.customColor ?? '#000000',
+        ...(generateOptions.customFullName === undefined ? {} : { fullName: generateOptions.customFullName }),
         id: `generated-${(current.routes ?? []).length}`,
         shape: generateOptions.customShape ?? 'circle',
         stNodes: [],

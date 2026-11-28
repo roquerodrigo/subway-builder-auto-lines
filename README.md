@@ -55,7 +55,8 @@ Both ends are planned at once, and a line long enough simply scrolls the list.
 2. Pick a group and the panel previews the line it would build: the group's **longest
    corridor**, stopping at bifurcations so a junction becomes a terminus rather than a
    pass-through.
-3. Click **Create line**. Lines are numbered 1, 2, 3… Where the group branches, pick
+3. Click **Create line**. Lines are numbered 1, 2, 3… and named after their color
+   ("Line 1 - Blue"); **Change color** steps through 25 named colors. Where the group branches, pick
    where the line continues; the stations it leaves out stay available for another line.
 
 ![The New line tab previewing the group Santo Amaro ↔ Berrini: five stations, a Change color control, and a Create line button. The previewed corridor is drawn on the map in the line's color.](docs/images/new-line-berrini.png)
