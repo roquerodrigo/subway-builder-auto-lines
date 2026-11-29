@@ -13,8 +13,8 @@ export function candidatesFrom(
 ): string[] {
   return [...network.neighbors(stationId).keys()]
     .filter((candidate) => !visited.has(candidate) && !network.index.isPocket(candidate))
-    .filter((candidate) => !foldsBack(network, stationId, candidate, visited))
     .filter((candidate) => reach?.leadsTo(stationId, candidate) ?? true)
+    .filter((candidate) => !foldsBack(network, stationId, candidate, visited, reach))
 }
 
 export function forkAt(
@@ -41,6 +41,14 @@ export function forkOf(index: StationIndex, stationId: string, branches: readonl
   return { atName: index.name(stationId), atStationId: stationId, options }
 }
 
-function foldsBack(network: TrackNetwork, from: string, candidate: string, visited: ReadonlySet<string>): boolean {
-  return [...network.neighbors(candidate).keys()].some((neighbor) => neighbor !== from && visited.has(neighbor))
+function foldsBack(
+  network: TrackNetwork,
+  from: string,
+  candidate: string,
+  visited: ReadonlySet<string>,
+  reach: PlatformReach | undefined,
+): boolean {
+  const onward = reach?.neighborsAt(candidate) ?? [...network.neighbors(candidate).keys()]
+
+  return onward.some((neighbor) => neighbor !== from && visited.has(neighbor))
 }
