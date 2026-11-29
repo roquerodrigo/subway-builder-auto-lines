@@ -30,4 +30,17 @@ export class PlatformReach {
 
     return true
   }
+
+  neighborsAt(stationId: string): readonly string[] | undefined {
+    const platforms = this.platformsAt.get(stationId)
+    if (platforms === undefined || platforms.size === 0) {
+      return undefined
+    }
+    const stations = [...platforms]
+      .flatMap((platformId) => this.network.adjacentPlatforms(platformId))
+      .map((platformId) => this.network.index.stationOfPlatform.get(platformId))
+      .filter((neighbor): neighbor is string => neighbor !== undefined && neighbor !== stationId)
+
+    return [...new Set(stations)]
+  }
 }

@@ -400,9 +400,10 @@ otherwise → `No line can be extended right now.`
   after an endpoint is planned, its automatic stations and every station of its fork
   options are added to `visited` for the endpoints after it ⟨D5⟩:
   - *Candidates from `c`*: keys of `neighbors(c)` that are not in `visited` and not pocket
-    stations ⟨D28⟩, **minus** any candidate `x` such that some key of `neighbors(x)` other
-    than `c` is in `visited` (taking `x` would fold the line back over a triangle or
-    loop), **minus** any candidate not reachable from the platforms the line can be on at
+    stations ⟨D28⟩, **minus** any candidate `x` such that some station adjacent to the
+    platforms the line reaches at `x` (all of `neighbors(x)` when those are unknown), other
+    than `c`, is in `visited` (taking `x` would fold the line back over a triangle or
+    loop; a parallel line through the same stations does not count ⟨D38⟩), **minus** any candidate not reachable from the platforms the line can be on at
     `c` ⟨D36⟩: at the endpoint, the route's platforms of that station; for a candidate
     taken, the platforms of it in `adjacentPlatforms` of those (accumulated; a station
     with no known platforms filters nothing). Detour and bend-back filters (§4.7–4.8) are
@@ -1285,6 +1286,7 @@ on them; record the outcome in game-internals.md.
 | D35 | A return platform is the first one that leads on toward the next station, even when trains cannot reach it from the platform before (a quad station where the line arrives on another pair of tracks): the game refuses the route ("No path found"). | Prefer a return platform reachable from the one before it (§7.1 `back` with `from`), along the whole return walk and at each turnaround. |
 | D36 | Extend candidates are station neighbors, so at a station another line shares (a quad station) the plan offers branches on the other line's tracks that the line's platforms cannot reach, and picking one fails with "No path found". | Keep only candidates reachable from the platforms the line can be on (F2.3); a line on its own tracks through a shared station grows straight on, with no false fork. |
 | D37 | New lines only gather stations without a line, so a new line cannot pass through a station another line serves even on its free platforms (São Paulo's Line 2 through Paraíso and Ana Rosa splits into two groups). | Plan new lines on free platforms: a served station with ≥ 2 free platforms joins a group as a through station (F3.1). |
+| D38 | The fold-back test reads station neighbors, so beside a parallel line through the same stations (express tracks from Brás to Itaquera) a candidate looks like it loops back, and Extend stops early (Line 3 stopped at Belém). | Read the fold-back neighbors from the platforms the line reaches at the candidate (F2.3). |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,

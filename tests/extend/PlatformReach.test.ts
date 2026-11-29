@@ -17,8 +17,10 @@ const PLATFORMS: Readonly<Record<string, Coordinate>> = {
   'j#1': [0.02, 0.0001],
   'j#2': [0.02, -0.0001],
   'p#1': [0.03, 0.001],
+  'p#2': [0.03, 0.0012],
   'q#1': [0.03, -0.001],
   'x#1': [0, 0],
+  'x#2': [0, 0.0002],
 }
 
 const TRACKS: readonly (readonly [string, string])[] = [
@@ -31,10 +33,10 @@ const TRACKS: readonly (readonly [string, string])[] = [
   ['b#2', 'x#1'],
 ]
 
-function sharedJunction(): GameState {
+function sharedJunction(extraTracks: readonly (readonly [string, string])[] = []): GameState {
   const keyOf = createCoordinateKey()
   const trackGraph = new Map<string, TrackGraphEdge[]>()
-  for (const [from, to] of TRACKS) {
+  for (const [from, to] of [...TRACKS, ...extraTracks]) {
     const tail = keyOf(PLATFORMS[from] as Coordinate)
     trackGraph.set(tail, [...(trackGraph.get(tail) ?? []), { coordsString: keyOf(PLATFORMS[to] as Coordinate) }])
   }
@@ -75,6 +77,16 @@ describe('planExtension through a station another line shares', () => {
   it('grows along the line\'s own tracks instead of offering a fork onto tracks it cannot reach', () => {
     const state = sharedJunction()
     const network = networkSnapshot(state)
+    const plan = planExtension(state, network, routeOver(state, ['x#1', 'b#1', 'x#1']))
+    expect(plan.endpoints).toEqual([{ automaticStationIds: ['j', 'p'], fork: null, name: 'B', stationId: 'b' }])
+  })
+})
+
+describe('planExtension beside a parallel line', () => {
+  it('does not take an express track through the same stations for a fold back', () => {
+    const state = sharedJunction([['p#2', 'x#2'], ['x#2', 'p#2']])
+    const network = networkSnapshot(state)
+    expect([...network.neighbors('p').keys()]).toContain('x')
     const plan = planExtension(state, network, routeOver(state, ['x#1', 'b#1', 'x#1']))
     expect(plan.endpoints).toEqual([{ automaticStationIds: ['j', 'p'], fork: null, name: 'B', stationId: 'b' }])
   })
