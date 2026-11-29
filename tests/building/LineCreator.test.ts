@@ -79,12 +79,18 @@ describe('LineCreator', () => {
       .toEqual({ kind: 'refused', reason: 'network-changed' })
   })
 
-  it('refuses without generating a route when a terminus has no crossover nearby', async () => {
-    const { dependencies, game, shown } = groupGame({}, {}, ['a'])
+  it('names the terminus without a crossover and drops the route when the game cannot route it', async () => {
+    const { dependencies, game, shown } = groupGame({ validates: false }, {}, ['a'])
     const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(shown, {}, '#fff')
     expect(outcome).toEqual({ kind: 'no-turnaround', stationNames: ['C'] })
     expect(game.state().routes).toEqual([])
     expect(game.appliedSequences).toEqual([])
+  })
+
+  it('lets the game decide: a terminus with no crossover nearby is still built when the game routes it', async () => {
+    const { dependencies, game, shown } = groupGame({}, {}, ['a'])
+    const outcome = await new LineCreator(dependencies, new DirectRouteCommitter(game), palette).create(shown, {}, '#fff')
+    expect(outcome).toEqual({ kind: 'created', yardNote: 'note' })
   })
 
   it('deletes the generated route when the commit fails or is ignored', async () => {

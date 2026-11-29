@@ -44,14 +44,13 @@ export class LineExtender {
       return { kind: 'nothing-to-add' }
     }
     const sequence = extensionSequence(network, route, current, choices)
-    const noTurnaround = noTurnaroundAt(state, sequence.newTerminusIds)
-    if (noTurnaround !== null) {
-      return noTurnaround
-    }
     const before = distinctPlatformCount(route)
     const platforms = platformObjects(store.state(), sequence.platformIds)
-    if (platforms === null || !(await this.committer.commit(routeId, platforms))) {
+    if (platforms === null) {
       return NOT_EXTENDED
+    }
+    if (!(await this.committer.commit(routeId, platforms))) {
+      return noTurnaroundAt(store.state(), sequence.newTerminusIds) ?? NOT_EXTENDED
     }
     if (distinctPlatformCount(findRoute(store.state(), routeId)) <= before) {
       return NOT_EXTENDED

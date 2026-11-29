@@ -262,7 +262,10 @@ game's own "line terminus without crossover" hint (`deriveTerminusCrossoverGaps`
    point within **250 m** (great-circle distance) of `T.coords`.
 
 `stranded(ids)` = the distinct stations among `ids` (unknown ids dropped, order kept) for
-which `turnsBack` is false. The mod never draws track to fix one ⟨D30⟩.
+which `turnsBack` is false. It only **explains** a build the game refused (F9.1): it is a
+heuristic, and a terminus can turn trains without a crossover nearby (a station fan or
+loop, an express layout), so it never blocks a build. The mod never draws track to fix
+one ⟨D30⟩.
 
 ---
 
@@ -772,13 +775,15 @@ sorts it; lines sharing a color stay grouped.
 
 ### F9 — Integrity and safety
 
-**F9.1 Turnarounds** ⟨D30⟩. The mod never draws track. Before any build, every new
-terminus MUST pass §4.11; when any fails the build is refused — nothing is written and no
-route is generated — with the status `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` (`<stations>` = the station names joined
-as `A`, `A and B`, `A, B and C`; `it` becomes `them` for more than one). A player with
+**F9.1 Turnarounds** ⟨D30⟩. The mod never draws track. The game decides whether trains can
+turn: the build always goes to the dry run (F9.2). When the dry run fails and some new
+terminus fails §4.11, the result is *no turnaround* — nothing is committed, a generated
+route is deleted — with the status `Trains can't turn back at <stations>. Add a crossover next to it, or draw it with Auto crossovers on, then try again.` (`<stations>` = the station names joined as
+`A`, `A and B`, `A, B and C`; `it` becomes `them` for more than one). Otherwise a failed
+dry run is the plain failure of the pipeline, with the game's own toast. A player with
 **Auto crossovers** on gets the crossovers from the game while drawing the stations; one
-with it off places them where they want. A terminus that passes §4.11 but still has no
-path fails at the dry run with the game's own explanation.
+with it off places them where they want. Each new terminus is laid on a platform trains
+can turn back from (§7.1 `terminus`).
 
 **F9.2 Build by explicit sequence** ⟨V1⟩ (§7.2, §7.3) through `applyRouteStNodesChange`: a dry
 run first, then the commit, both with `clampSchedule: true`, then a **read-back** (the
@@ -871,33 +876,31 @@ Steps run in order; each failure branch is named.
    *nothing to add*.
 4. `seq` = the platform ids of the route's fresh `stNodes`, filled in (§7.3a), with every
    endpoint's chain spliced in (§7.3); remember `before` = its current distinct platform ids.
-5. `stranded(last station of every non-empty chain)` (§4.11) non-empty → result *no
-   turnaround* naming them, stop (F9.1).
-6. Map `seq` to platform objects from the fresh `store.stNodes`;
+5. Map `seq` to platform objects from the fresh `store.stNodes`;
    `applyRouteStNodesChange(route.id, seq, { clampSchedule: true, dryRun: true })`;
-   `success` false → result *did not grow* (the game has shown its reason).
-7. Same call without `dryRun`; `success` false → *did not grow*.
-8. Read the route back: grew ⇔ it exists and has more distinct platform ids than `before`
+   `success` false → result *no turnaround* when `stranded(last station of every non-empty
+   chain)` (§4.11) is non-empty (F9.1), else *did not grow* (the game has shown its reason).
+6. Same call without `dryRun`; `success` false → *did not grow*.
+7. Read the route back: grew ⇔ it exists and has more distinct platform ids than `before`
    → *committed*, else *did not grow* (licence gate ⟨V7⟩).
-9. If committed: P3 for the route, then P6.
-A throw in 4–9 reaches the UI as `Error: <message>`.
+8. If committed: P3 for the route, then P6.
+A throw in 4–8 reaches the UI as `Error: <message>`.
 
 ### P2 — Create (`path`, `color`)
 
 1. `|path| < 2` → false. Step 1 of P1 (same status); re-scan the group and re-plan: if the
    group is gone or its effective path changed, refresh and stop ⟨D12⟩.
 2. `seq` = the platform ids of the new-line sequence (§7.2).
-3. `stranded([path[0], path[last]])` (§4.11) non-empty → result *no turnaround* naming
-   them, stop before any route is generated (F9.1).
-4. `route = generateRoute({ customBullet: next bullet (§7.4), customColor: color,
+3. `route = generateRoute({ customBullet: next bullet (§7.4), customColor: color,
    customShape: "square", customFullName: "Line <bullet> - <color name>" })` — the name
    from F3.5; no `customFullName` when the color has none ⟨D31⟩; missing action or no result → throw `generateRoute is
    unavailable`. Map `seq` to platform objects from the fresh `store.stNodes`.
-5. Dry run as P1 step 6; failure → `deleteRoute(route.id)`, false.
-6. Commit as P1 step 7; failure → `deleteRoute(route.id)`, false.
-7. Read back: fewer than 2 distinct stations → `deleteRoute(route.id)`, false.
-8. P3; P6 (never throws ⟨D20⟩); true.
-A throw in 5–8 → `deleteRoute(route.id)` (ignoring errors) and rethrow.
+4. Dry run as P1 step 5; failure → `deleteRoute(route.id)`, then *no turnaround* when
+   `stranded([path[0], path[last]])` (§4.11) is non-empty (F9.1), else false.
+5. Commit as P1 step 6; failure → `deleteRoute(route.id)`, false.
+6. Read back: fewer than 2 distinct stations → `deleteRoute(route.id)`, false.
+7. P3; P6 (never throws ⟨D20⟩); true.
+A throw in 4–7 → `deleteRoute(route.id)` (ignoring errors) and rethrow.
 
 ### P3 — Provision service (`routeId`) — F4
 
@@ -1004,7 +1007,7 @@ excluded) that is not already in the route, `changePreviewRoute({ stNodeId, acti
 "add" })`; `await batchPreviewRouteUpdates()` once (it never throws; failures show a red
 "Can't change route" toast and leave the preview unchanged); `confirmRouteChange({
 clampSchedule: true })`; on `success` false call `discardPreviewRoute()`; guard *end*;
-`API.actions.setPause(paused)` ⟨D14⟩; read back as P1 step 8. Manual ordering appends the
+`API.actions.setPause(paused)` ⟨D14⟩; read back as P1 step 7. Manual ordering appends the
 added platforms at the end of the loop, so this flow can only express a whole new sequence
 for a **new** route; for an extension it removes every platform (`action: "remove"`) and
 adds `seq` in order, as the game's own route-stops tool does.
@@ -1257,7 +1260,7 @@ on them; record the outcome in game-internals.md.
 | D27 | Length and schedule are written with `updateRouteProperty` (a raw write: no schedule-change event, no TPH/usage refresh), and length ignores station platform limits (an over-long train never spawns). | One `setRoutes(…, false)` per route (F4.5); length limited by station `maxCars` (F4.3). |
 | D28 | Pocket stations (`noBoarding`, 1.8.0) are treated as ordinary stations. | Excluded from new-line groups and extension candidates. |
 | D29 | The free car purchase is recorded as a `trainPurchase` expense in the game's finances although the money is restored. | Keep: `buyTrains` is the only action that raises the car stock; no player-facing note. |
-| D30 | Before a build the mod fabricates one straight reversible diagonal between the far ends of two terminus platforms. Trains turn through it as a hairpin a few meters wide, and it overrides a player who keeps Auto crossovers off to place crossovers themselves. | Never draw track: refuse the build and name the termini that fail the game's own crossover rule (§4.11, F9.1). |
+| D30 | Before a build the mod fabricates one straight reversible diagonal between the far ends of two terminus platforms. Trains turn through it as a hairpin a few meters wide, and it overrides a player who keeps Auto crossovers off to place crossovers themselves. | Never draw track: let the game's dry run decide, and when it refuses, name the termini that fail the game's own crossover rule (§4.11, F9.1). |
 | D31 | A new line gets only a bullet and a color from a 64-color palette with no names, so the game shows it as `Line <bullet>`. | 25 named colors (F3.5); a new line is created with `fullName = "Line <bullet> - <color name>"`. |
 | D32 | The next bullet is the highest existing number + 1, so a deleted line's number is never reused (delete Line 1 while Line 2 exists and the next line is 3). | The smallest positive number no line uses (§7.4). |
 | D33 | A line that runs through stations without stopping is planned as if its stops were two separate ends: Extend offers the first passed station as a dead-end branch beyond one stop (A → B → A → D) and never the others. | Read the stations each leg passes from the route's own paths (§7.3a) and offer them back in place, on the platforms the trains already use; ends grow from the stops as before. |

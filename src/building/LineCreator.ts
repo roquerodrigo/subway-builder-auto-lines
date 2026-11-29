@@ -47,11 +47,6 @@ export class LineCreator {
     if (sequence === null) {
       return NOT_CREATED
     }
-    const termini = path.filter((_, position) => position === 0 || position === path.length - 1)
-    const noTurnaround = noTurnaroundAt(state, termini)
-    if (noTurnaround !== null) {
-      return noTurnaround
-    }
     const bullet = nextBullet((store.state().routes ?? []).filter(isRealLine))
     const fullName = lineFullName(bullet, this.palette.nameOf(color))
     const route = store.state().generateRoute?.({
@@ -64,10 +59,16 @@ export class LineCreator {
       throw new Error('generateRoute is unavailable')
     }
 
-    return this.commitNewRoute(route.id, sequence.platformIds)
+    const termini = path.filter((_, position) => position === 0 || position === path.length - 1)
+
+    return this.commitNewRoute(route.id, sequence.platformIds, termini)
   }
 
-  private async commitNewRoute(routeId: string, platformIds: readonly string[]): Promise<CreateOutcome> {
+  private async commitNewRoute(
+    routeId: string,
+    platformIds: readonly string[],
+    termini: readonly string[],
+  ): Promise<CreateOutcome> {
     const { store } = this.dependencies
     try {
       const platforms = platformObjects(store.state(), platformIds)
@@ -75,7 +76,7 @@ export class LineCreator {
       if (!committed || this.distinctStationCount(routeId) < 2) {
         this.discard(routeId)
 
-        return NOT_CREATED
+        return (committed ? null : noTurnaroundAt(store.state(), termini)) ?? NOT_CREATED
       }
     } catch (error) {
       this.discard(routeId)
