@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.4.0](https://github.com/roquerodrigo/subway-builder-auto-lines/compare/v1.3.0...v1.4.0) (2026-11-29)
+
+The mod was rebuilt for Subway Builder 1.8.0, with per-save settings, direct route commits, named line colors and several fixes to extending and creating lines.
+
+### Breaking changes
+
+- The mod was rebuilt for Subway Builder 1.8.0 and no longer targets earlier game versions; update the game before installing this release. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+- The mod no longer draws crossovers at line termini. If the game refuses a line because trains cannot turn back, the panel names the termini, so add a crossover there or draw the stations with Auto crossovers on. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+
+### New features
+
+- New lines are named after their color, for example "Line 1 - Blue", with a palette of 25 named colors. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+
+### Improvements
+
+- Service settings are now stored per save, so a new game starts from the defaults and never inherits another game's settings. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+- Lines are written through the game's direct route commit: no pause, no unsaved-changes dialog and no error toast per rejected stop. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+- Schedules now respect the train type's trains-per-hour limit, station platform lengths, timetable mode and saves with yards, and the mod reminds you to assign a yard to lines without one. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+- The station list in the panel now follows the look of the game's own route list. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+- Stations with any number of platforms are supported, and turnaround (pocket) stations are left out of line planning. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+
+### Bug fixes
+
+- A new line now takes the smallest number no line uses, so the number of a deleted line is reused instead of skipped. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+- Extend now offers stations that a line passes without stopping, in place and on the platforms its trains already use, instead of treating them as a dead-end branch. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+- New line ends are laid on a platform trains can turn back from, so lines to express or quad stations with one-way lanes are no longer refused by the game. ([#34](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/34))
+
 ## [1.3.0](https://github.com/roquerodrigo/subway-builder-auto-lines/compare/v1.2.0...v1.3.0) (2026-08-17)
 
 
