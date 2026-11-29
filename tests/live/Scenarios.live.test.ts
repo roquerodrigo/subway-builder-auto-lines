@@ -297,7 +297,6 @@ describe('terminus turnaround in the running game', () => {
     if (scenario === undefined) {
       throw new Error('new-line-straight is missing from the catalog')
     }
-    const since = Date.now()
     const builder = builderFor(scenario, false)
     await builder.build(new Set(scenario.stations.map((spec) => spec.id)), scenario.links)
     const label = `${builder.nameOf('a')} ↔ ${builder.nameOf('d')}`
@@ -308,6 +307,7 @@ describe('terminus turnaround in the running game', () => {
       `Trains can't turn back at ${builder.nameOf('a')} and ${builder.nameOf('d')}. Add a crossover next to them, or draw them with Auto crossovers on, then try again.`,
     )
     expect(await routesNamed(builder.nameOf('').trim())).toEqual([])
+    const since = Date.now()
     await builder.addCrossoverBeside('a', 'b')
     await builder.addCrossoverBeside('d', 'c')
     await panel.openTab('New line')

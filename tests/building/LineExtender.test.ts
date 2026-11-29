@@ -70,12 +70,18 @@ describe('LineExtender', () => {
     expect(game.appliedSequences).toEqual([['a#1', 'b#1', 'c#1', 'd#1', 'c#2', 'b#2', 'a#1']])
   })
 
-  it('refuses without committing when the new terminus has no crossover nearby', async () => {
-    const { dependencies, game, provision, shown } = straightGame({}, [])
+  it('names the new terminus without a crossover when the game cannot route the line', async () => {
+    const { dependencies, game, provision, shown } = straightGame({ validates: false }, [])
     const outcome = await new LineExtender(dependencies, new DirectRouteCommitter(game)).extend('route-1', shown, {})
     expect(outcome).toEqual({ kind: 'no-turnaround', stationNames: ['D'] })
     expect(game.appliedSequences).toEqual([])
     expect(provision).not.toHaveBeenCalled()
+  })
+
+  it('lets the game decide: a terminus with no crossover nearby still extends when the game routes it', async () => {
+    const { dependencies, game, shown } = straightGame({}, [])
+    const outcome = await new LineExtender(dependencies, new DirectRouteCommitter(game)).extend('route-1', shown, {})
+    expect(outcome).toEqual({ kind: 'extended', yardNote: null })
   })
 
   it('refuses while a route or track edit is open', async () => {
