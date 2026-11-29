@@ -25,7 +25,7 @@ import type { SessionSettingsRepository } from '@/service/SessionSettingsReposit
 
 import { growableRoutes, planExtension } from '@/extend/ExtendPlanner'
 import { extensionDrawing, extensionStationList } from '@/extend/ExtensionPreview'
-import { networkSnapshot } from '@/network/NetworkSnapshot'
+import { freePlatformNetwork, networkSnapshot } from '@/network/NetworkSnapshot'
 import { planCorridor } from '@/newline/CorridorPlanner'
 import { effectivePath } from '@/newline/EffectivePath'
 import { newLineDrawing, newLineStationNames } from '@/newline/NewLinePreview'
@@ -105,7 +105,7 @@ export class AutoLinesService implements AutoLines {
 
   newLine(groupKey: string): NewLineView | null {
     const state = this.dependencies.store.state()
-    const network = this.network()
+    const network = this.freeNetwork()
     const group = findOrphanGroups(state, network).find((candidate) => candidate.key === groupKey)
     if (group === undefined) {
       return null
@@ -126,7 +126,7 @@ export class AutoLinesService implements AutoLines {
   }
 
   orphanGroups(): readonly OrphanGroup[] {
-    return findOrphanGroups(this.dependencies.store.state(), this.network())
+    return findOrphanGroups(this.dependencies.store.state(), this.freeNetwork())
   }
 
   resetSettings(): void {
@@ -156,6 +156,10 @@ export class AutoLinesService implements AutoLines {
 
   subscribeSettings(listener: () => void): () => void {
     return this.dependencies.settings.subscribe(listener)
+  }
+
+  private freeNetwork(): TrackNetwork {
+    return freePlatformNetwork(this.dependencies.store.state(), this.dependencies.coordinatePrecision())
   }
 
   private network(): TrackNetwork {

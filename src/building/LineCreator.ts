@@ -4,7 +4,7 @@ import type { RouteCommitter } from '@/building/RouteCommitter'
 import type { LineColorPalette } from '@/newline/LineColorPalette'
 import type { BranchChoices, NewLineCorridor } from '@/newline/NewLinePlan'
 
-import { findRoute, hasEditInProgress, platformObjects, snapshotNetwork } from '@/building/BuildContext'
+import { findRoute, hasEditInProgress, platformObjects, snapshotFreeNetwork } from '@/building/BuildContext'
 import { planCorridor } from '@/newline/CorridorPlanner'
 import { effectivePath } from '@/newline/EffectivePath'
 import { lineFullName } from '@/newline/LineFullName'
@@ -36,7 +36,7 @@ export class LineCreator {
     if (hasEditInProgress(state)) {
       return { kind: 'refused', reason: 'edit-in-progress' }
     }
-    const network = snapshotNetwork(this.dependencies, state)
+    const network = snapshotFreeNetwork(this.dependencies, state)
     const group = findOrphanGroups(state, network).find((candidate) => candidate.key === shown.groupKey)
     const current = group === undefined ? null : planCorridor(network, group.stationIds)
     if (current === null || newLinePathChanged(shown.corridor, current, choices)) {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import { freePlatformNetwork } from '@/network/NetworkSnapshot'
 import { findOrphanGroups, groupKey } from '@/newline/OrphanGroups'
 
 import type { NetworkSpec } from '../support/network'
 
-import { networkOf, point } from '../support/network'
+import { buildNetwork, networkOf, point, routeOver } from '../support/network'
 import { N1, N4, N8 } from './examples'
 
 const groupsOf = (spec: NetworkSpec): ReturnType<typeof findOrphanGroups> => {
@@ -49,8 +50,39 @@ describe('findOrphanGroups (F3.1)', () => {
     expect(groups.map((group) => group.stationIds)).toEqual([['b', 'c']])
   })
 
-  it('skips stations a line serves and components of a single station', () => {
-    const groups = groupsOf({
+  it('passes through a served station with two free platforms, never through a served one with fewer', () => {
+    const spec: NetworkSpec = {
+      links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }, { between: ['c', 'd'] }, { between: ['d', 'e'] }],
+      stations: [
+        { at: point(0, 0), id: 'a' },
+        { at: point(1, 0), id: 'b', platforms: 4, routeIds: ['route-1'] },
+        { at: point(2, 0), id: 'c' },
+        { at: point(3, 0), id: 'd', routeIds: ['route-1'] },
+        { at: point(4, 0), id: 'e' },
+      ],
+    }
+    const state = buildNetwork(spec)
+    const line = routeOver(state, ['b#3', 'd#1', 'b#4', 'b#3'])
+    const groups = findOrphanGroups({ ...state, routes: [line] }, freePlatformNetwork({ ...state, routes: [line] }))
+    expect(groups.map((group) => group.stationIds)).toEqual([['a', 'b', 'c']])
+  })
+
+  it('never offers a group made only of spare platforms of served stations', () => {
+    const spec: NetworkSpec = {
+      links: [{ between: ['a', 'b'] }],
+      stations: [
+        { at: point(0, 0), id: 'a', platforms: 4, routeIds: ['route-1'] },
+        { at: point(1, 0), id: 'b', platforms: 4, routeIds: ['route-1'] },
+      ],
+    }
+    const state = buildNetwork(spec)
+    const line = routeOver(state, ['a#3', 'b#3', 'a#3'])
+    const withLine = { ...state, routes: [line] }
+    expect(findOrphanGroups(withLine, freePlatformNetwork(withLine))).toEqual([])
+  })
+
+  it('skips stations a line serves on every platform and components of a single station', () => {
+    const state = buildNetwork({
       links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }],
       stations: [
         { at: point(0, 0), id: 'a' },
@@ -58,7 +90,8 @@ describe('findOrphanGroups (F3.1)', () => {
         { at: point(2, 0), id: 'c' },
       ],
     })
-    expect(groups).toEqual([])
+    const withLine = { ...state, routes: [routeOver(state, ['b#1', 'b#2', 'b#1'])] }
+    expect(findOrphanGroups(withLine, freePlatformNetwork(withLine))).toEqual([])
   })
 
   it('sorts groups by size, keeping discovery order on ties, and keys them by sorted ids', () => {

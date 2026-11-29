@@ -13,7 +13,11 @@ export class StationIndex {
     readonly stationById: ReadonlyMap<string, Station>,
   ) {}
 
-  static build(state: GameState, coordinateKey: CoordinateKey): StationIndex {
+  static build(
+    state: GameState,
+    coordinateKey: CoordinateKey,
+    reservedPlatformIds: ReadonlySet<string> = new Set(),
+  ): StationIndex {
     const platformById = new Map<string, StationNode>()
     const platformByKey = new Map<string, StationNode>()
     const platformOfTrack = new Map<string, string>()
@@ -27,8 +31,9 @@ export class StationIndex {
       }
     }
     for (const station of state.stations ?? []) {
-      stationById.set(station.id, station)
-      for (const platformId of station.stNodeIds ?? []) {
+      const freePlatformIds = (station.stNodeIds ?? []).filter((platformId) => !reservedPlatformIds.has(platformId))
+      stationById.set(station.id, reservedPlatformIds.size === 0 ? station : { ...station, stNodeIds: freePlatformIds })
+      for (const platformId of freePlatformIds) {
         stationOfPlatform.set(platformId, station.id)
       }
     }
