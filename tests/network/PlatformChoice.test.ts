@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { networkSnapshot } from '@/network/NetworkSnapshot'
-import { backPlatform, nextPlatform, startPlatform } from '@/network/PlatformChoice'
+import { backPlatform, nextPlatform, startPlatforms } from '@/network/PlatformChoice'
 
 import type { NetworkSpec } from '../support/network'
 
@@ -18,9 +18,9 @@ const oneWayIntoX: NetworkSpec = {
   ],
 }
 
-describe('startPlatform', () => {
+describe('startPlatforms', () => {
   it('takes the first platform that reaches the next station', () => {
-    expect(startPlatform(networkOf(straightLine).network, 'a', 'b')).toBe('a#1')
+    expect(startPlatforms(networkOf(straightLine).network, 'a', 'b')[0]).toBe('a#1')
   })
 
   it('skips platforms that do not reach the next station', () => {
@@ -33,14 +33,14 @@ describe('startPlatform', () => {
       ...state,
       stations: state.stations?.map((station) => (station.id === 'x' ? { ...station, stNodeIds: ['x#2', 'x#1'] } : station)),
     }
-    expect(startPlatform(networkSnapshot(reordered), 'x', 'y')).toBe('x#1')
+    expect(startPlatforms(networkSnapshot(reordered), 'x', 'y')[0]).toBe('x#1')
   })
 
   it('falls back to the first platform, or none when the station has no platform', () => {
     const { network } = networkOf(oneWayIntoX)
-    expect(startPlatform(network, 'x', 'y')).toBe('x#1')
-    expect(startPlatform(network, 'y', 'x')).toBe('y#1')
-    expect(startPlatform(network, 'empty', 'x')).toBeUndefined()
+    expect(startPlatforms(network, 'x', 'y')[0]).toBe('x#1')
+    expect(startPlatforms(network, 'y', 'x')[0]).toBe('y#1')
+    expect(startPlatforms(network, 'empty', 'x')).toEqual([])
   })
 })
 

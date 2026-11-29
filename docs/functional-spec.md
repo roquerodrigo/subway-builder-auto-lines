@@ -934,19 +934,27 @@ Any exception is caught and logged as `sortLines` ⟨D20⟩.
 
 ### 7.1 Platform choice
 
-- `start(S, T)` = the first platform `p` of `S` (in `stNodeIds` order) with `forward(p, T)`
-  defined; else the first platform of `S`.
 - `next(p, T)` = `forward(p, T)`; else the first platform of `T`.
 - `back(S, keep, T)` = the first platform `q ≠ keep` of `S` with `forward(q, T)` defined;
   else the first platform `≠ keep`; else `keep` (single-platform station).
+- `terminus(p, T, r)` — the platform a line ends on at station `T`, reached from `p`, whose
+  trains must then get back to platform `r`: the first platform of `T` in
+  `adjacentPlatforms(p)` order whose own `adjacentPlatforms` contains `r`; else `next(p,
+  T)`. A platform that is reachable but a dead end (a one-way lane into an express or quad
+  station) is skipped ⟨D34⟩.
+- `starts(S, T)` = every platform `p` of `S` with `forward(p, T)` defined, in order; else
+  the first platform of `S` alone.
 "Else" fallbacks let the game decide: an unpathable choice makes the dry run fail with the
 game's own explanation.
 
 ### 7.2 New-line sequence (`path = s1 … sn`, n ≥ 2)
 
-Outbound: `o1 = start(s1, s2)`, `o2 = next(o1, s2)`, `o(i+1) = next(oi, s(i+1))`.
-Return: `ri = back(si, oi, s(i−1))` for `i = n−1 … 2`.
-Sequence: `[o1, o2, …, on, r(n−1), …, r2, o1]` (n = 2: `[o1, o2, o1]`).
+For a start platform `o1`: outbound `o(i+1) = next(oi, s(i+1))` up to `o(n−1)`, then the
+terminus `on = terminus(o(n−1), sn, r(n−1))` (`o1` when n = 2); return `ri = back(si, oi,
+s(i−1))` for `i = n−1 … 2`. Sequence: `[o1, o2, …, on, r(n−1), …, r2, o1]` (n = 2: `[o1,
+o2, o1]`). Try every `o1` of `starts(s1, s2)` in order and take the first sequence whose
+platform before the closing `o1` has `o1` in its `adjacentPlatforms` (trains can turn back
+at `s1` too); when none does, the first sequence built.
 Every middle station appears twice and each terminus once.
 
 ### 7.3a Stations passed without stopping (`route`)
@@ -967,7 +975,8 @@ On the open cycle `L = stNodes[0 … last−1]`:
 1. `R` = the maximal run of consecutive entries (cyclically) that belong to `T`. Rotate `L`
    so that `R` does not wrap. `x` = the station of the entry just before `R`.
 2. `in` = the first entry of `R`.
-3. Outbound: `a1 = next(in, c1)`, `a(j+1) = next(aj, c(j+1))`.
+3. Outbound: `a1 = next(in, c1)`, `a(j+1) = next(aj, c(j+1))`, except the last: `ak =
+   terminus(a(k−1), ck, b(k−1))` (`terminus(in, c1, out)` when k = 1).
 4. Return: `bj = back(cj, aj, c(j−1))` for `j = k−1 … 1` (with `c0 = T`).
 5. `out` = the last entry of `R` when `|R| ≥ 2`, else `back(T, in, x)`.
 6. Replace `R` with `[in, a1, …, ak, b(k−1), …, b1, out]` and close the cycle again
@@ -1252,6 +1261,7 @@ on them; record the outcome in game-internals.md.
 | D31 | A new line gets only a bullet and a color from a 64-color palette with no names, so the game shows it as `Line <bullet>`. | 25 named colors (F3.5); a new line is created with `fullName = "Line <bullet> - <color name>"`. |
 | D32 | The next bullet is the highest existing number + 1, so a deleted line's number is never reused (delete Line 1 while Line 2 exists and the next line is 3). | The smallest positive number no line uses (§7.4). |
 | D33 | A line that runs through stations without stopping is planned as if its stops were two separate ends: Extend offers the first passed station as a dead-end branch beyond one stop (A → B → A → D) and never the others. | Read the stations each leg passes from the route's own paths (§7.3a) and offer them back in place, on the platforms the trains already use; ends grow from the stops as before. |
+| D34 | The platform a new terminus is laid on is the first one reachable from the line, even when trains cannot leave it back toward the line (a one-way lane into an express station): the game refuses the route. | Take the first reachable platform that also leads back to the line's return platform (§7.1 `terminus`); a new line also tries each start platform until trains can turn at both ends (§7.2). |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,
