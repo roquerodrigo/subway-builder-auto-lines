@@ -14,7 +14,7 @@ interface ChainStep {
 
 interface SpliceStart {
   readonly entering: string
-  readonly exit: string
+  readonly exitFrom: (fromPlatformId: string) => string
   readonly terminusId: string
 }
 
@@ -38,19 +38,16 @@ export function splice(
     return unchanged(openCycle)
   }
   const previousStation = stationOf((run.before.length > 0 ? run.before : run.after).at(-1)) ?? terminusId
-  const exit = run.entries.length >= 2
+  const exitFrom = (fromPlatformId: string): string => (run.entries.length >= 2
     ? run.entries.at(-1) ?? entering
-    : backPlatform(network, terminusId, entering, previousStation)
-  const steps = outboundSteps(network, { entering, exit, terminusId }, chain)
+    : backPlatform(network, terminusId, entering, previousStation, fromPlatformId))
+  const steps = outboundSteps(network, { entering, exitFrom, terminusId }, chain)
   const lastStep = steps.at(-1)
   if (lastStep === undefined) {
     return unchanged(openCycle)
   }
-  const inbound = steps
-    .slice(0, -1)
-    .map((step, position) =>
-      backPlatform(network, step.stationId, step.platformId, steps[position - 1]?.stationId ?? terminusId))
-    .reverse()
+  const inbound = inboundPlatforms(network, steps, terminusId)
+  const exit = exitFrom(inbound.at(-1) ?? lastStep.platformId)
 
   return {
     newTerminusId: lastStep.stationId,
@@ -65,17 +62,35 @@ export function splice(
   }
 }
 
+function inboundPlatforms(network: TrackNetwork, steps: readonly ChainStep[], terminusId: string): string[] {
+  const inbound: string[] = []
+  for (let position = steps.length - 2; position >= 0; position--) {
+    const step = steps[position] as ChainStep
+    const from = inbound.at(-1) ?? (steps.at(-1) as ChainStep).platformId
+    const toward = steps[position - 1]?.stationId ?? terminusId
+    inbound.push(backPlatform(network, step.stationId, step.platformId, toward, from))
+  }
+
+  return inbound
+}
+
 function outboundSteps(network: TrackNetwork, from: SpliceStart, chain: readonly string[]): ChainStep[] {
   const steps: ChainStep[] = []
   let platformId = from.entering
   for (const [position, stationId] of chain.entries()) {
     const isTerminus = position === chain.length - 1
     const previous = steps.at(-1)
-    const returnPlatform = previous === undefined
-      ? from.exit
-      : backPlatform(network, previous.stationId, previous.platformId, steps.at(-2)?.stationId ?? from.terminusId)
+    const returnPlatformFor = (candidate: string): string => (previous === undefined
+      ? from.exitFrom(candidate)
+      : backPlatform(
+          network,
+          previous.stationId,
+          previous.platformId,
+          steps.at(-2)?.stationId ?? from.terminusId,
+          candidate,
+        ))
     const next = isTerminus
-      ? terminusPlatform(network, platformId, stationId, returnPlatform)
+      ? terminusPlatform(network, platformId, stationId, returnPlatformFor)
       : nextPlatform(network, platformId, stationId)
     if (next === undefined) {
       throw new Error(`Station ${stationId} has no platform to extend the line to.`)

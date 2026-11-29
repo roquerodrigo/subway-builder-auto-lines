@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { planExtension } from '@/extend/ExtendPlanner'
 import { chainOf } from '@/extend/ExtensionChain'
 import { extensionSequence } from '@/extend/ExtensionSequence'
+import { freePlatformNetwork } from '@/network/NetworkSnapshot'
 import { planCorridor } from '@/newline/CorridorPlanner'
 import { effectivePath } from '@/newline/EffectivePath'
 import { newLineSequence } from '@/newline/NewLineSequence'
@@ -68,7 +69,8 @@ function runExtend(scenario: ExtendScenario): ScenarioOutcome {
 }
 
 function runNewLine(scenario: NewLineScenario): ScenarioOutcome {
-  const { network, state } = networkOf(scenario)
+  const { state } = networkOf(scenario)
+  const network = freePlatformNetwork(state)
   const groups = findOrphanGroups(state, network)
   expect(groups.map((group) => group.label)).toEqual(scenario.expected.groupLabels)
   const corridor = planCorridor(network, groups[0]?.stationIds ?? [])

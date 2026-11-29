@@ -5,10 +5,15 @@ export function backPlatform(
   stationId: string,
   keep: string,
   towardStationId: string,
+  fromPlatformId?: string,
 ): string {
   const others = network.index.platformIdsOf(stationId).filter((platformId) => platformId !== keep)
+  const leadsOn = (platformId: string): boolean => network.forward(platformId, towardStationId) !== undefined
+  const reached = fromPlatformId === undefined
+    ? others
+    : others.filter((platformId) => network.adjacentPlatforms(fromPlatformId).includes(platformId))
 
-  return others.find((platformId) => network.forward(platformId, towardStationId) !== undefined) ?? others[0] ?? keep
+  return reached.find(leadsOn) ?? others.find(leadsOn) ?? reached[0] ?? others[0] ?? keep
 }
 
 export function nextPlatform(network: TrackNetwork, platformId: string, towardStationId: string): string | undefined {
@@ -26,12 +31,12 @@ export function terminusPlatform(
   network: TrackNetwork,
   fromPlatformId: string,
   stationId: string,
-  returnPlatformId: string,
+  returnPlatformFor: (terminusPlatformId: string) => string,
 ): string | undefined {
   const reachable = network
     .adjacentPlatforms(fromPlatformId)
     .filter((platformId) => network.index.stationOfPlatform.get(platformId) === stationId)
 
-  return reachable.find((platformId) => network.adjacentPlatforms(platformId).includes(returnPlatformId))
+  return reachable.find((platformId) => network.adjacentPlatforms(platformId).includes(returnPlatformFor(platformId)))
     ?? nextPlatform(network, fromPlatformId, stationId)
 }

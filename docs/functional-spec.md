@@ -60,7 +60,8 @@ defaults and never sees another game's settings (F5.4).
 | **Plan endpoint** | A terminus that has something to offer in an Extend plan (gains a station or has a fork). |
 | **Through-station** | An intermediate stop, laid once in each direction (two entries in the sequence, normally on two platforms). |
 | **Orphan station** | `routeIds` absent or empty. |
-| **Orphan group** | A connected set of ≥ 2 orphan stations (F3.1). |
+| **Free platform** | A platform no real route stops at. |
+| **Orphan group** | A connected set of ≥ 2 open stations, at least one of them orphan, joined over free platforms (F3.1). |
 | **Adjacent stations** | Stations whose platforms reach each other over track without crossing another station's platform (§4.3). |
 | **Corridor** | An ordered run of adjacent stations. |
 | **Fork** | A station with ≥ 2 ways onward that the player must choose between. |
@@ -401,7 +402,11 @@ otherwise → `No line can be extended right now.`
   - *Candidates from `c`*: keys of `neighbors(c)` that are not in `visited` and not pocket
     stations ⟨D28⟩, **minus** any candidate `x` such that some key of `neighbors(x)` other
     than `c` is in `visited` (taking `x` would fold the line back over a triangle or
-    loop). Detour and bend-back filters (§4.7–4.8) are **not** applied in Extend.
+    loop), **minus** any candidate not reachable from the platforms the line can be on at
+    `c` ⟨D36⟩: at the endpoint, the route's platforms of that station; for a candidate
+    taken, the platforms of it in `adjacentPlatforms` of those (accumulated; a station
+    with no known platforms filters nothing). Detour and bend-back filters (§4.7–4.8) are
+    **not** applied in Extend.
     Candidates are not restricted to orphans: stations of other lines can be absorbed
     ⟨D3⟩.
   - 0 candidates → stop. ≥ 2 → **fork** at `c` (F2.4), stop. Exactly 1 (`x`): record `x`
@@ -415,7 +420,7 @@ otherwise → `No line can be extended right now.`
   non-empty chain ⟨D6⟩.
 
 **F2.4 Forks.** Branches = `leafPaths(c, s ↦ candidates(s), visited)` with the endpoint's
-`visited` at the fork, no fold test. Each branch → an option `{ terminus name and id,
+`visited` at the fork and the same platform reach, no fold test. Each branch → an option `{ terminus name and id,
 station ids (fork-adjacent → terminus) }`, identified by its terminus station id ⟨D12⟩. A
 fork with no options is dropped. Branch count is unbounded ⟨D16⟩.
 
@@ -459,10 +464,16 @@ the one applied ⟨D12⟩.
 **F3.1 Group discovery** (today: on every render of the tab; rebuild: once per tab entry
 and refresh — see §13 non-functional. Either way the preview and its random color are
 recomputed only on the triggers in F3.5):
-- Orphans = stations with absent or empty `routeIds` that are not pocket stations ⟨D28⟩,
-  in `store.stations` order.
-- Groups = connected components over `neighborsWithin(s, orphans)` (plain adjacency, no
-  detour filter), BFS from each unvisited orphan in order; keep components of ≥ 2.
+- New-line planning (F3.1–F3.6, P2) runs on the **free-platform network** ⟨D37⟩: the
+  station index lists only free platforms (platforms of real routes are reserved; they
+  still stop the adjacency search, §4.3, but belong to no station), so adjacency, corridors,
+  forks and platform choice only ever use free platforms.
+- Open stations, in `store.stations` order, not pocket stations ⟨D28⟩: an orphan station
+  with ≥ 1 free platform, or a station a line serves with ≥ 2 free platforms (one per
+  direction — a terminus with one spare platform does not qualify).
+- Groups = connected components over `neighborsWithin(s, open)` (plain adjacency, no
+  detour filter), BFS from each unvisited open station in order; keep components of ≥ 2
+  that contain at least one orphan station.
   Component order = BFS discovery order.
 - Sort by size descending; ties keep discovery order.
 - Group identity (`key`) = its station ids sorted and joined with `|`.
@@ -938,12 +949,16 @@ Any exception is caught and logged as `sortLines` ⟨D20⟩.
 ### 7.1 Platform choice
 
 - `next(p, T)` = `forward(p, T)`; else the first platform of `T`.
-- `back(S, keep, T)` = the first platform `q ≠ keep` of `S` with `forward(q, T)` defined;
-  else the first platform `≠ keep`; else `keep` (single-platform station).
+- `back(S, keep, T, from)` — the return platform at `S`, coming from platform `from`, going
+  on to station `T`: among the platforms `q ≠ keep` of `S`, the first in
+  `adjacentPlatforms(from)` with `forward(q, T)` defined; else the first with `forward(q, T)`
+  defined; else the first in `adjacentPlatforms(from)`; else the first platform `≠ keep`;
+  else `keep` (single-platform station). Without `from`, the reachability filters are
+  skipped ⟨D35⟩.
 - `terminus(p, T, r)` — the platform a line ends on at station `T`, reached from `p`, whose
-  trains must then get back to platform `r`: the first platform of `T` in
-  `adjacentPlatforms(p)` order whose own `adjacentPlatforms` contains `r`; else `next(p,
-  T)`. A platform that is reachable but a dead end (a one-way lane into an express or quad
+  trains must then get back to the return platform `r(t)` computed from each candidate `t`:
+  the first platform `t` of `T` in `adjacentPlatforms(p)` order whose own
+  `adjacentPlatforms` contains `r(t)`; else `next(p, T)`. A platform that is reachable but a dead end (a one-way lane into an express or quad
   station) is skipped ⟨D34⟩.
 - `starts(S, T)` = every platform `p` of `S` with `forward(p, T)` defined, in order; else
   the first platform of `S` alone.
@@ -953,8 +968,9 @@ game's own explanation.
 ### 7.2 New-line sequence (`path = s1 … sn`, n ≥ 2)
 
 For a start platform `o1`: outbound `o(i+1) = next(oi, s(i+1))` up to `o(n−1)`, then the
-terminus `on = terminus(o(n−1), sn, r(n−1))` (`o1` when n = 2); return `ri = back(si, oi,
-s(i−1))` for `i = n−1 … 2`. Sequence: `[o1, o2, …, on, r(n−1), …, r2, o1]` (n = 2: `[o1,
+terminus `on = terminus(o(n−1), sn, t ↦ back(s(n−1), o(n−1), s(n−2), t))` (`o1` when n = 2);
+return `ri = back(si, oi, s(i−1), from)` for `i = n−1 … 2`, where `from` is `on` for the first
+return platform and the previous return platform after it. Sequence: `[o1, o2, …, on, r(n−1), …, r2, o1]` (n = 2: `[o1,
 o2, o1]`). Try every `o1` of `starts(s1, s2)` in order and take the first sequence whose
 platform before the closing `o1` has `o1` in its `adjacentPlatforms` (trains can turn back
 at `s1` too); when none does, the first sequence built.
@@ -979,9 +995,10 @@ On the open cycle `L = stNodes[0 … last−1]`:
    so that `R` does not wrap. `x` = the station of the entry just before `R`.
 2. `in` = the first entry of `R`.
 3. Outbound: `a1 = next(in, c1)`, `a(j+1) = next(aj, c(j+1))`, except the last: `ak =
-   terminus(a(k−1), ck, b(k−1))` (`terminus(in, c1, out)` when k = 1).
-4. Return: `bj = back(cj, aj, c(j−1))` for `j = k−1 … 1` (with `c0 = T`).
-5. `out` = the last entry of `R` when `|R| ≥ 2`, else `back(T, in, x)`.
+   terminus(a(k−1), ck, t ↦ b(k−1) from t)` (`terminus(in, c1, t ↦ out from t)` when k = 1).
+4. Return: `bj = back(cj, aj, c(j−1), from)` for `j = k−1 … 1` (with `c0 = T`), where `from` is
+   `ak` for `b(k−1)` and the previous return platform after it.
+5. `out` = the last entry of `R` when `|R| ≥ 2`, else `back(T, in, x, b1)` (`ak` when k = 1).
 6. Replace `R` with `[in, a1, …, ak, b(k−1), …, b1, out]` and close the cycle again
    (append its first entry).
 The new terminus `ck` appears once; `T` becomes a through-station. With two plan endpoints,
@@ -1265,6 +1282,9 @@ on them; record the outcome in game-internals.md.
 | D32 | The next bullet is the highest existing number + 1, so a deleted line's number is never reused (delete Line 1 while Line 2 exists and the next line is 3). | The smallest positive number no line uses (§7.4). |
 | D33 | A line that runs through stations without stopping is planned as if its stops were two separate ends: Extend offers the first passed station as a dead-end branch beyond one stop (A → B → A → D) and never the others. | Read the stations each leg passes from the route's own paths (§7.3a) and offer them back in place, on the platforms the trains already use; ends grow from the stops as before. |
 | D34 | The platform a new terminus is laid on is the first one reachable from the line, even when trains cannot leave it back toward the line (a one-way lane into an express station): the game refuses the route. | Take the first reachable platform that also leads back to the line's return platform (§7.1 `terminus`); a new line also tries each start platform until trains can turn at both ends (§7.2). |
+| D35 | A return platform is the first one that leads on toward the next station, even when trains cannot reach it from the platform before (a quad station where the line arrives on another pair of tracks): the game refuses the route ("No path found"). | Prefer a return platform reachable from the one before it (§7.1 `back` with `from`), along the whole return walk and at each turnaround. |
+| D36 | Extend candidates are station neighbors, so at a station another line shares (a quad station) the plan offers branches on the other line's tracks that the line's platforms cannot reach, and picking one fails with "No path found". | Keep only candidates reachable from the platforms the line can be on (F2.3); a line on its own tracks through a shared station grows straight on, with no false fork. |
+| D37 | New lines only gather stations without a line, so a new line cannot pass through a station another line serves even on its free platforms (São Paulo's Line 2 through Paraíso and Ana Rosa splits into two groups). | Plan new lines on free platforms: a served station with ≥ 2 free platforms joins a group as a through station (F3.1). |
 
 Non-functional (rebuild): plans, growable-line filtering and group scans are computed once
 per (tab entry, selection, refresh), never per render; on the reference city (São Paulo,

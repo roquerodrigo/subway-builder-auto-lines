@@ -6,15 +6,21 @@ import type { OrphanGroup } from '@/newline/NewLinePlan'
 import { planCorridor } from '@/newline/CorridorPlanner'
 
 const MINIMUM_GROUP_SIZE = 2
+const THROUGH_PLATFORMS = 2
 
 export function findOrphanGroups(state: GameState, network: TrackNetwork): OrphanGroup[] {
-  const orphanIds = (state.stations ?? [])
-    .filter((station) => isOrphan(station) && !network.index.isPocket(station.id))
+  const stations = state.stations ?? []
+  const lineless = new Set(stations.filter((station) => isOrphan(station)).map((station) => station.id))
+  const freePlatformsNeeded = (stationId: string): number => (lineless.has(stationId) ? 1 : THROUGH_PLATFORMS)
+  const openIds = stations
+    .filter((station) => !network.index.isPocket(station.id))
+    .filter((station) => network.index.platformIdsOf(station.id).length >= freePlatformsNeeded(station.id))
     .map((station) => station.id)
-  const orphans = new Set(orphanIds)
+  const open = new Set(openIds)
 
-  return connectedComponents(orphanIds, (stationId) => network.neighborsWithin(stationId, orphans))
+  return connectedComponents(openIds, (stationId) => network.neighborsWithin(stationId, open))
     .filter((component) => component.length >= MINIMUM_GROUP_SIZE)
+    .filter((component) => component.some((stationId) => lineless.has(stationId)))
     .sort((first, second) => second.length - first.length)
     .map((stationIds) => ({ key: groupKey(stationIds), label: groupLabel(network, stationIds), stationIds }))
 }

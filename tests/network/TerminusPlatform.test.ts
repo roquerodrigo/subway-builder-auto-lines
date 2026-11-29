@@ -8,7 +8,7 @@ import { planExtension } from '@/extend/ExtendPlanner'
 import { extensionSequence } from '@/extend/ExtensionSequence'
 import { createCoordinateKey } from '@/network/CoordinateKey'
 import { networkSnapshot } from '@/network/NetworkSnapshot'
-import { terminusPlatform } from '@/network/PlatformChoice'
+import { backPlatform, terminusPlatform } from '@/network/PlatformChoice'
 import { newLineSequence } from '@/newline/NewLineSequence'
 
 import { routeOver } from '../support/network'
@@ -18,6 +18,7 @@ const PLATFORMS: Readonly<Record<string, Coordinate>> = {
   'a#2': [0.01, -0.0001],
   'b#1': [0, 0.0001],
   'b#2': [0, -0.0001],
+  'm#1': [0.03, 0],
   'n#1': [0.02, 0.0002],
   'n#2': [0.02, 0],
   'n#3': [0.02, -0.0002],
@@ -31,6 +32,7 @@ const TRACKS: readonly (readonly [string, string])[] = [
   ['a#1', 'n#2'],
   ['n#2', 'a#2'],
   ['n#3', 'a#2'],
+  ['m#1', 'n#3'],
 ]
 
 function expressTerminus(): GameState {
@@ -40,7 +42,7 @@ function expressTerminus(): GameState {
     const tail = keyOf(PLATFORMS[from] as Coordinate)
     trackGraph.set(tail, [...(trackGraph.get(tail) ?? []), { coordsString: keyOf(PLATFORMS[to] as Coordinate) }])
   }
-  const stationIds = ['a', 'b', 'n']
+  const stationIds = ['a', 'b', 'm', 'n']
 
   return {
     money: 0,
@@ -57,16 +59,30 @@ function expressTerminus(): GameState {
   }
 }
 
+describe('backPlatform', () => {
+  it('prefers a return platform the train can reach from the platform before it', () => {
+    const network = networkSnapshot(expressTerminus())
+    expect(backPlatform(network, 'n', 'n#1', 'a')).toBe('n#2')
+    expect(backPlatform(network, 'n', 'n#1', 'a', 'm#1')).toBe('n#3')
+  })
+
+  it('falls back to a platform that leads on, then to any reached one, when nothing fits', () => {
+    const network = networkSnapshot(expressTerminus())
+    expect(backPlatform(network, 'n', 'n#1', 'a', 'b#1')).toBe('n#2')
+    expect(backPlatform(network, 'n', 'n#1', 'b', 'm#1')).toBe('n#3')
+  })
+})
+
 describe('terminusPlatform', () => {
   it('takes the first reachable platform that leads back to the line, not just the first reachable one', () => {
     const network = networkSnapshot(expressTerminus())
     expect(network.forward('a#1', 'n')).toBe('n#1')
-    expect(terminusPlatform(network, 'a#1', 'n', 'a#2')).toBe('n#2')
+    expect(terminusPlatform(network, 'a#1', 'n', () => 'a#2')).toBe('n#2')
   })
 
   it('falls back to the first reachable platform when none leads back', () => {
     const network = networkSnapshot(expressTerminus())
-    expect(terminusPlatform(network, 'a#1', 'n', 'b#1')).toBe('n#1')
+    expect(terminusPlatform(network, 'a#1', 'n', () => 'b#1')).toBe('n#1')
   })
 
   it('ends a new line on a platform trains can turn back from', () => {

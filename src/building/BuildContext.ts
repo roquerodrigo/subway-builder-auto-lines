@@ -4,7 +4,7 @@ import type { StationNode } from '@/game/Station'
 import type { TrackNetwork } from '@/network/TrackNetwork'
 import type { GameStateSource, LineOrdering, ServiceProvisioner } from '@/service/ServicePorts'
 
-import { networkSnapshot } from '@/network/NetworkSnapshot'
+import { freePlatformNetwork, networkSnapshot } from '@/network/NetworkSnapshot'
 
 export interface BuildDependencies {
   readonly coordinatePrecision: () => number | undefined
@@ -30,6 +30,10 @@ export function platformObjects(state: GameState, platformIds: readonly string[]
   const platforms = platformIds.map((platformId) => byId.get(platformId))
 
   return platforms.every((platform) => platform !== undefined) ? platforms : null
+}
+
+export function snapshotFreeNetwork(dependencies: BuildDependencies, state: GameState): TrackNetwork {
+  return freePlatformNetwork(state, dependencies.coordinatePrecision())
 }
 
 export function snapshotNetwork(dependencies: BuildDependencies, state: GameState): TrackNetwork {
