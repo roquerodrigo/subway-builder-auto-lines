@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.1](https://github.com/roquerodrigo/subway-builder-auto-lines/compare/v1.4.0...v1.4.1) (2026-11-29)
+
+Line building and extension now plan over the platforms trains can actually use, fixing "No path found" failures and early stops at shared and quad stations.
+
+### Improvements
+
+- New lines can now pass through stations already served by another line when two of their platforms are free, so such stations no longer split a corridor into separate groups. ([#36](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/36))
+
+### Bug fixes
+
+- Lines no longer fail to build with "No path found" on networks with quad stations or stations shared by several lines, because return platforms are now chosen from those the line can actually reach. ([#36](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/36))
+- Extending a line through a station shared with another line no longer offers false branches on the other line's tracks. ([#36](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/36))
+- Extend no longer stops early beside a parallel line running through the same stations, such as express tracks, and now reaches the full end of the corridor. ([#38](https://github.com/roquerodrigo/subway-builder-auto-lines/pull/38))
+
 ## [1.4.0](https://github.com/roquerodrigo/subway-builder-auto-lines/compare/v1.3.0...v1.4.0) (2026-11-29)
 
 The mod was rebuilt for Subway Builder 1.8.0, with per-save settings, direct route commits, named line colors and several fixes to extending and creating lines.
