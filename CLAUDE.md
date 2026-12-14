@@ -4,7 +4,8 @@ A [Subway Builder](https://www.subwaybuilder.com) mod targeting **game 1.8.0**, 
 by esbuild into one IIFE (`dist/index.js`) — the single file the game loads. React comes
 from the host at runtime (`SubwayBuilderAPI.utils.React`), never bundled.
 
-**The mod is being rebuilt from scratch.** What it must do is fully specified in
+**The mod was rebuilt from scratch for game 1.8.0** (first shipped as 1.4.0; the previous
+implementation is gone). What it must do is fully specified in
 [`docs/functional-spec.md`](docs/functional-spec.md) — the source of truth for behavior,
 copy, pipelines and decisions (§13). The game facts it relies on are in
 [`docs/game-internals.md`](docs/game-internals.md) (1.8.0, read from the shipped bundle);
