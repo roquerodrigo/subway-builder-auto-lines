@@ -1,3 +1,6 @@
+import type * as ReactModule from 'react';
+
+import type { GameMap } from '@/game/GameMap';
 import type { Route } from '@/game/Route';
 import type { TrainType } from '@/game/TrainType';
 
@@ -21,44 +24,44 @@ export interface FloatingPanelProps {
 export type HookUnsubscribe = () => void;
 
 export interface ModStorage {
-  delete(key: string): Promise<void>;
-  get(key: string): Promise<unknown>;
-  keys(): Promise<string[]>;
-  set(key: string, value: unknown): Promise<void>;
+  readonly delete: (key: string) => Promise<void>;
+  readonly get: (key: string) => Promise<unknown>;
+  readonly keys: () => Promise<string[]>;
+  readonly set: (key: string, value: unknown) => Promise<void>;
 }
 
 export type NotificationType = 'error' | 'info' | 'success' | 'warning';
 
 export interface SubwayBuilderApi {
   readonly actions?: {
-    setPause?(paused: boolean): void;
+    readonly setPause?: (paused: boolean) => void;
   };
   readonly gameState?: {
-    getGameSessionId?(): null | string;
-    getRoutes?(options?: { includeTempRoutes?: boolean }): readonly Route[];
-    isPaused?(): boolean;
+    readonly getGameSessionId?: () => null | string;
+    readonly getRoutes?: (options?: { includeTempRoutes?: boolean }) => readonly Route[];
+    readonly isPaused?: () => boolean;
   };
   readonly hooks?: SubwayBuilderHooks;
   readonly storage?: {
-    scoped?(): ModStorage;
+    readonly scoped?: () => ModStorage;
   };
   readonly trains?: {
-    getTrainType?(id: string): TrainType | undefined;
+    readonly getTrainType?: (id: string) => TrainType | undefined;
   };
   readonly ui?: {
-    addFloatingPanel?(config: FloatingPanelConfig): void;
-    showNotification?(message: string, type?: NotificationType, title?: string): void;
+    readonly addFloatingPanel?: (config: FloatingPanelConfig) => void;
+    readonly showNotification?: (message: string, type?: NotificationType, title?: string) => void;
   };
   readonly utils?: {
-    getConstants?(): undefined | { readonly COORD_PRECISION?: number };
-    getMap?(): unknown;
-    React?: typeof import('react');
+    readonly getConstants?: () => undefined | { readonly COORD_PRECISION?: number };
+    readonly getMap?: () => GameMap | null | undefined;
+    React?: typeof ReactModule;
   };
 }
 
 export interface SubwayBuilderHooks {
-  onCityLoad?(callback: (cityCode: string) => void): HookUnsubscribe | undefined;
-  onGameEnd?(callback: () => void): HookUnsubscribe | undefined;
-  onGameInit?(callback: () => void): HookUnsubscribe | undefined;
-  onGameLoaded?(callback: (saveName: string) => void): HookUnsubscribe | undefined;
+  readonly onCityLoad?: (callback: (cityCode: string) => void) => HookUnsubscribe | undefined;
+  readonly onGameEnd?: (callback: () => void) => HookUnsubscribe | undefined;
+  readonly onGameInit?: (callback: () => void) => HookUnsubscribe | undefined;
+  readonly onGameLoaded?: (callback: (saveName: string) => void) => HookUnsubscribe | undefined;
 }

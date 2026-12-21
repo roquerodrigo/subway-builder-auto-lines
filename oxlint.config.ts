@@ -4,4 +4,11 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
   extends: [base, react, vitest],
   ignorePatterns: ['dist/**', 'logs/**', 'coverage/**'],
+  overrides: [
+    {
+      // The game provides React, and the mod must still load without it so main.tsx can report why it stops.
+      files: ['src/ui/react.ts'],
+      rules: { 'typescript/no-non-null-assertion': 'off' },
+    },
+  ],
 });

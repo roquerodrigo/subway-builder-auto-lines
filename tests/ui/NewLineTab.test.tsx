@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateOutcome } from '@/application/AutoLines';
 import type { NewLineCorridor } from '@/newline/NewLinePlan';
 
+import { itemAt } from '@/shared/ItemAt';
+
 import { FakeAutoLines, newLineView, orphanGroup } from './support/fakeAutoLines';
 import {
   actionButton,
@@ -310,7 +312,7 @@ describe('New line tab', () => {
       reason,
     });
 
-    screen.getByText(status);
+    expect(isPresent(status)).toBe(true);
   });
 
   it.each([
@@ -328,7 +330,7 @@ describe('New line tab', () => {
       stationNames,
     });
 
-    screen.getByText(status);
+    expect(isPresent(status)).toBe(true);
     expect(valueOf(END_PROMPT)).toBe('d');
   });
 
@@ -338,7 +340,7 @@ describe('New line tab', () => {
       autoLines.newLines[BIG_GROUP.key] = newLineView(BIG_GROUP, {
         forks: [
           {
-            ...FORKED_CORRIDOR.forks[1]!,
+            ...itemAt(FORKED_CORRIDOR.forks, 1),
             options: [
               {
                 key: 'e',
@@ -390,7 +392,7 @@ describe('New line tab', () => {
     renderNewLineTab(autoLines);
     fireEvent.click(actionButton('Create line'));
 
-    await screen.findByText('Error: generateRoute is unavailable');
+    expect(await screen.findByText('Error: generateRoute is unavailable')).toBeDefined();
   });
 
   it("keeps Create disabled while the save's settings load", () => {

@@ -9,6 +9,7 @@ import { StationList } from '@/ui/components/StationList';
 import { TabLayout } from '@/ui/components/TabLayout';
 import { EmptyState } from '@/ui/components/Text';
 import { DEFAULT_LINE_COLOR, disabledClass, SWATCH_BORDER } from '@/ui/components/theme';
+import { useAutoSelect } from '@/ui/hooks/useAutoSelect';
 import { useMapDrawing } from '@/ui/hooks/useMapDrawing';
 import { useRecomputedOn } from '@/ui/hooks/useRecomputedOn';
 import { pruneBranchChoices } from '@/ui/panel/ChoicePruning';
@@ -21,6 +22,8 @@ interface ChangeColorButtonProps {
   readonly disabled: boolean;
   readonly onClick: () => void;
 }
+
+type CreateTools = Pick<TabProps, 'autoLines' | 'dispatch' | 'notify'>;
 
 interface NewLineContentProps {
   readonly busy: boolean;
@@ -41,7 +44,7 @@ interface NewLinePreviewProps extends NewLineContentProps {
 }
 
 export function NewLineTab(props: TabProps): JSX.Element {
-  const { autoLines, dispatch, nextColor, notify, overlay, settingsState, state } = props;
+  const { autoLines, dispatch, nextColor, overlay, settingsState, state } = props;
   const groups = useRecomputedOn(() => autoLines.orphanGroups(), [state.generation]);
   const selectedGroup = groups.find((group) => group.key === state.selection) ?? null;
   const view = useRecomputedOn(
@@ -61,53 +64,13 @@ export function NewLineTab(props: TabProps): JSX.Element {
   );
   useMapDrawing(overlay, drawing);
 
-  React.useEffect(() => {
-    if (state.showingSuccess) {
-      return;
-    }
-    const firstGroup = groups[0];
-    if (firstGroup === undefined) {
-      if (state.selection !== null) {
-        dispatch({
-          selection: null,
-          type: 'auto-select',
-        });
-      }
-    } else if (selectedGroup === null) {
-      dispatch({
-        selection: firstGroup.key,
-        type: 'auto-select',
-      });
-    }
+  useAutoSelect({
+    dispatch,
+    firstOption: groups[0]?.key,
+    isPaused: state.showingSuccess,
+    isSelectionOffered: selectedGroup !== null,
+    selection: state.selection,
   });
-
-  const create = async (): Promise<void> => {
-    if (selectedGroup === null) {
-      return;
-    }
-    dispatch({
-      status: 'Creating…',
-      type: 'start',
-    });
-    await waitForPaint();
-    let status: string;
-    let created = false;
-    try {
-      const outcome = await autoLines.createLine(selectedGroup.key, choices, color);
-      status = createStatus(outcome);
-      created = outcome.kind === 'created';
-      if (created) {
-        notify('Line created!', 'success');
-      }
-    } catch (error) {
-      status = errorStatus(error);
-    }
-    dispatch({
-      created,
-      status,
-      type: 'create-finished',
-    });
-  };
 
   const action = state.showingSuccess
     ? {
@@ -120,7 +83,11 @@ export function NewLineTab(props: TabProps): JSX.Element {
     : {
         enabled: !state.busy && settingsState.status === 'ready' && canForm,
         label: 'Create line',
-        run: create,
+        run: async (): Promise<void> => {
+          if (selectedGroup !== null) {
+            await createLine(props, selectedGroup.key, choices, color);
+          }
+        },
       };
 
   return (
@@ -195,6 +162,36 @@ function ChangeColorButton({ color, disabled, onClick }: ChangeColorButtonProps)
       Change color
     </button>
   );
+}
+
+async function createLine(
+  { autoLines, dispatch, notify }: CreateTools,
+  groupKey: string,
+  choices: BranchChoices,
+  color: string,
+): Promise<void> {
+  dispatch({
+    status: 'Creating…',
+    type: 'start',
+  });
+  await waitForPaint();
+  let status: string;
+  let created = false;
+  try {
+    const outcome = await autoLines.createLine(groupKey, choices, color);
+    status = createStatus(outcome);
+    created = outcome.kind === 'created';
+    if (created) {
+      notify('Line created!', 'success');
+    }
+  } catch (error) {
+    status = errorStatus(error);
+  }
+  dispatch({
+    created,
+    status,
+    type: 'create-finished',
+  });
 }
 
 function NewLineContent(props: NewLineContentProps): JSX.Element {

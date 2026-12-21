@@ -96,7 +96,7 @@ describe('skippedStops', () => {
     const route = routeOver(state, sequenceOf('a#1 d#1 a#1'), 'route-1', { 0: ['b#1'] });
     const shuffled: Route = {
       ...route,
-      stCombos: [...(route.stCombos ?? [])].reverse(),
+      stCombos: (route.stCombos ?? []).toReversed(),
     };
     expect(skippedStops(network, shuffled)).toEqual([]);
     expect(

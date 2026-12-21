@@ -39,10 +39,10 @@ function expressTerminus(): GameState {
   const keyOf = createCoordinateKey();
   const trackGraph = new Map<string, TrackGraphEdge[]>();
   for (const [from, to] of TRACKS) {
-    const tail = keyOf(PLATFORMS[from] as Coordinate);
+    const tail = keyOf(platformCenter(from));
     trackGraph.set(tail, [
       ...(trackGraph.get(tail) ?? []),
-      { coordsString: keyOf(PLATFORMS[to] as Coordinate) },
+      { coordsString: keyOf(platformCenter(to)) },
     ]);
   }
   const stationIds = ['a', 'b', 'm', 'n'];
@@ -64,6 +64,15 @@ function expressTerminus(): GameState {
     trackGraph,
     tracks: [],
   };
+}
+
+function platformCenter(platformId: string): Coordinate {
+  const center = PLATFORMS[platformId];
+  if (center === undefined) {
+    throw new Error(`the fixture has no platform ${platformId}`);
+  }
+
+  return center;
 }
 
 describe('backPlatform', () => {

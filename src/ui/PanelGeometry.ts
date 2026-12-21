@@ -97,7 +97,7 @@ function persist(geometry: StoredGeometry): void {
   try {
     globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(geometry));
   } catch {
-    return;
+    // Without storage the panel only loses its position on the next launch.
   }
 }
 

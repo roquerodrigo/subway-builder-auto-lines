@@ -1,3 +1,5 @@
+import { itemAt } from '@/shared/ItemAt';
+
 import type { LinkSpec, StationSpec } from '../support/network';
 
 import { point } from '../support/network';
@@ -67,7 +69,7 @@ const link = (from: string, to: string, extra: Omit<LinkSpec, 'between'> = {}): 
   ...extra,
 });
 const chain = (...ids: string[]): LinkSpec[] =>
-  ids.slice(1).map((id, index) => link(ids[index] as string, id));
+  ids.slice(1).map((id, index) => link(itemAt(ids, index), id));
 const served = { routeIds: ['route-1'] };
 const otherLine = { routeIds: ['other-line'] };
 

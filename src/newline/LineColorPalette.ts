@@ -1,3 +1,5 @@
+import { itemAt } from '@/shared/ItemAt';
+
 export interface LineColor {
   readonly hex: string;
   readonly name: string;
@@ -116,7 +118,7 @@ export class LineColorPalette {
   next(current: string): string {
     const position = this.colors.findIndex((color) => sameColor(color.hex, current));
 
-    return (this.colors[(position + 1) % this.colors.length] as LineColor).hex;
+    return itemAt(this.colors, (position + 1) % this.colors.length).hex;
   }
 
   pick(usedColors: Iterable<string | undefined>, random: () => number = Math.random): string {
@@ -124,7 +126,7 @@ export class LineColorPalette {
     const unused = this.colors.filter((color) => !used.has(color.hex.toLowerCase()));
     const pool = unused.length > 0 ? unused : this.colors;
 
-    return (pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] as LineColor).hex;
+    return itemAt(pool, Math.min(pool.length - 1, Math.floor(random() * pool.length))).hex;
   }
 }
 

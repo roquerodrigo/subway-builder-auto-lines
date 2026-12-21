@@ -156,9 +156,11 @@ describe('Extend tab', () => {
       kind: 'extended',
       yardNote: 'Line 1 has no yard — assign one in the line panel for its trains to run.',
     });
-    screen.getByText(
-      'Line extended. Line 1 has no yard — assign one in the line panel for its trains to run.',
-    );
+    expect(
+      isPresent(
+        'Line extended. Line 1 has no yard — assign one in the line panel for its trains to run.',
+      ),
+    ).toBe(true);
   });
 
   it.each([

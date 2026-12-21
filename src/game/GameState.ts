@@ -14,32 +14,32 @@ export interface ApplyRouteStationNodesResult {
 }
 
 export interface GameState {
-  applyRouteStNodesChange?(
+  readonly applyRouteStNodesChange?: (
     routeId: string,
     stationNodes: readonly StationNode[],
     options?: ApplyRouteStationNodesOptions,
-  ): ApplyRouteStationNodesResult;
-  batchPreviewRouteUpdates?(): Promise<void>;
-  buyTrains?(count: number, trainType: string): unknown;
-  changePreviewRoute?(change: PreviewRouteChange): void;
-  clearPendingStNodeChanges?(): void;
-  confirmRouteChange?(
+  ) => ApplyRouteStationNodesResult;
+  readonly batchPreviewRouteUpdates?: () => Promise<void>;
+  readonly buyTrains?: (count: number, trainType: string) => unknown;
+  readonly changePreviewRoute?: (change: PreviewRouteChange) => void;
+  readonly clearPendingStNodeChanges?: () => void;
+  readonly confirmRouteChange?: (
     options?: ApplyRouteStationNodesOptions,
-  ): ApplyRouteStationNodesResult | undefined;
-  deleteRoute?(routeId: string): void;
-  discardPreviewRoute?(): void;
-  generateRoute?(options: GenerateRouteOptions): Route | undefined;
+  ) => ApplyRouteStationNodesResult | undefined;
+  readonly deleteRoute?: (routeId: string) => void;
+  readonly discardPreviewRoute?: () => void;
+  readonly generateRoute?: (options: GenerateRouteOptions) => Route | undefined;
   readonly money: number;
   readonly ownedCarsByType?: Readonly<Record<string, number>>;
   readonly ownedTrainCount: number;
   readonly previewRoute?: null | Route;
   readonly routes?: readonly Route[];
-  setManualRouteOrdering?(manual: boolean): void;
-  setMoney?(amount: number): void;
-  setOwnedTrainCount?(count: number): void;
-  setPreviewRoute?(route: null | Route): void;
-  setRoutes?(routes: readonly Route[], regenerate?: boolean): void;
-  setTracks?(argument: SetTracksArguments): void;
+  readonly setManualRouteOrdering?: (manual: boolean) => void;
+  readonly setMoney?: (amount: number) => void;
+  readonly setOwnedTrainCount?: (count: number) => void;
+  readonly setPreviewRoute?: (route: null | Route) => void;
+  readonly setRoutes?: (routes: readonly Route[], regenerate?: boolean) => void;
+  readonly setTracks?: (argument: SetTracksArguments) => void;
   readonly stations?: readonly Station[];
   readonly stNodes?: readonly StationNode[];
   readonly trackEditSession?: unknown;
@@ -63,5 +63,5 @@ export interface PreviewRouteChange {
 }
 
 export interface StoreCallbacks {
-  getState(): GameState;
+  readonly getState: () => GameState;
 }

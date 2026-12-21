@@ -26,14 +26,7 @@ export function PanelFooter({ action, status }: PanelFooterProps): JSX.Element {
         paddingTop: 12,
       }}
     >
-      {status === '' ? null : (
-        <div
-          className="text-xs text-muted-foreground"
-          role="status"
-        >
-          {status}
-        </div>
-      )}
+      {status === '' ? null : <output className="text-xs text-muted-foreground">{status}</output>}
       <button
         className={`rounded-md text-sm font-semibold bg-primary text-primary-foreground${disabledClass(!action.enabled)}`}
         disabled={!action.enabled}

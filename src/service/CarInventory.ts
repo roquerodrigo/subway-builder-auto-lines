@@ -4,7 +4,7 @@ import type { GameStateSource } from '@/service/ServicePorts';
 
 import { fleetDemand } from '@/service/FleetDemand';
 import { trainTypeOf, withRoute } from '@/service/RouteFacts';
-import { FALLBACK_TRAIN_TYPE_STATS, statOf } from '@/service/TrainLength';
+import { FALLBACK_TRAIN_TYPE_STATS, statOf, statOr } from '@/service/TrainLength';
 import { logger } from '@/shared/Logger';
 
 const FALLBACK_CAR_COST = statOf(FALLBACK_TRAIN_TYPE_STATS.carCost);
@@ -23,9 +23,9 @@ export class CarInventory {
   private topUp(route: Route, stats: TrainTypeStats, carsForThisRoute: number): void {
     const state = this.store.state();
     const trainType = trainTypeOf(route);
-    const carSet = statOf(stats.carsPerCarSet) || 1;
+    const carSet = statOr(stats.carsPerCarSet, 1);
     const carsOf = (candidate: Route): number =>
-      candidate.id === route.id ? carsForThisRoute : statOf(candidate.carsPerTrain) || carSet;
+      candidate.id === route.id ? carsForThisRoute : statOr(candidate.carsPerTrain, carSet);
     const routesOfType = withRoute(state.routes ?? [], route).filter(
       (candidate) => trainTypeOf(candidate) === trainType,
     );
@@ -36,7 +36,7 @@ export class CarInventory {
     }
     const missing = needed - owned;
     const balance = state.money;
-    state.setMoney(balance + missing * (statOf(stats.carCost) || FALLBACK_CAR_COST) + 1);
+    state.setMoney(balance + missing * statOr(stats.carCost, FALLBACK_CAR_COST) + 1);
     try {
       state.buyTrains(missing, trainType);
     } finally {

@@ -1,3 +1,5 @@
+import type { Mock } from 'vitest';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import type { LineCreator } from '@/building/LineCreator';
@@ -12,6 +14,18 @@ import { LineColorPalette } from '@/newline/LineColorPalette';
 import { DEFAULT_SERVICE_SETTINGS } from '@/service/ServiceSettings';
 
 import { buildNetwork, point, routeOver } from '../support/network';
+
+interface ServiceFixture {
+  readonly applyLineService: Mock;
+  readonly applyToAllLines: Mock;
+  readonly autoLines: AutoLinesService;
+  readonly create: Mock;
+  readonly extend: Mock;
+  readonly reset: Mock;
+  readonly save: Mock;
+  readonly sortLines: Mock;
+  readonly subscribe: Mock;
+}
 
 function forkedState(): GameState {
   const state = buildNetwork({
@@ -65,7 +79,7 @@ function forkedState(): GameState {
   };
 }
 
-function service(state: GameState, settingsStatus: 'loading' | 'ready' = 'ready') {
+function service(state: GameState, settingsStatus: 'loading' | 'ready' = 'ready'): ServiceFixture {
   const extend = vi.fn(() => Promise.resolve({ kind: 'nothing-to-add' as const }));
   const create = vi.fn(() => Promise.resolve({ kind: 'not-created' as const }));
   const save = vi.fn();

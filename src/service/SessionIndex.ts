@@ -1,3 +1,5 @@
+import { isRecord } from '@/shared/UnknownRecord';
+
 export const MAX_REMEMBERED_SESSIONS = 100;
 
 export type SessionIndex = Readonly<Record<string, number>>;
@@ -16,7 +18,7 @@ export function touchSessionIndex(
   lastUsedBySession.delete(sessionId);
   const overflow = Math.max(0, lastUsedBySession.size + 1 - MAX_REMEMBERED_SESSIONS);
   const evicted = [...lastUsedBySession.entries()]
-    .sort(([, firstUsed], [, secondUsed]) => firstUsed - secondUsed)
+    .toSorted(([, firstUsed], [, secondUsed]) => firstUsed - secondUsed)
     .slice(0, overflow)
     .map(([evictedId]) => evictedId);
   for (const evictedId of evicted) {
@@ -31,10 +33,10 @@ export function touchSessionIndex(
 }
 
 function sanitizeSessionIndex(raw: unknown): SessionIndex {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     return {};
   }
-  const entries = Object.entries(raw as Record<string, unknown>).filter(
+  const entries = Object.entries(raw).filter(
     (entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]),
   );
 

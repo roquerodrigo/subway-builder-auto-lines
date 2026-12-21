@@ -6,7 +6,7 @@ describe('errorStatus', () => {
   it.each([
     [new Error('boom'), 'Error: boom'],
     [{ message: 'from an object' }, 'Error: from an object'],
-    [new Error(''), 'Error: Error'],
+    [Object.assign(new Error('emptied'), { message: '' }), 'Error: Error'],
     ['oops', 'Error: oops'],
     [null, 'Error: null'],
   ])('reads %o', (error, status) => {

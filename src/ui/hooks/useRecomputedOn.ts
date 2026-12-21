@@ -6,15 +6,20 @@ interface Computed<T> {
 }
 
 export function useRecomputedOn<T>(compute: () => T, triggers: readonly unknown[]): T {
-  const computed = React.useRef<Computed<T> | null>(null);
-  if (computed.current === null || !sameTriggers(computed.current.triggers, triggers)) {
-    computed.current = {
-      triggers,
-      value: compute(),
-    };
+  const [computed, setComputed] = React.useState<Computed<T>>(() => ({
+    triggers,
+    value: compute(),
+  }));
+  if (sameTriggers(computed.triggers, triggers)) {
+    return computed.value;
   }
+  const recomputed = {
+    triggers,
+    value: compute(),
+  };
+  setComputed(recomputed);
 
-  return computed.current.value;
+  return recomputed.value;
 }
 
 function sameTriggers(previous: readonly unknown[], next: readonly unknown[]): boolean {

@@ -37,7 +37,7 @@ export class LineSorter implements LineOrdering {
     const sorted = [
       ...routes
         .filter((route) => isRealLine(route))
-        .sort((first, second) => this.compare(first, second)),
+        .toSorted((first, second) => this.compare(first, second)),
       ...routes.filter((route) => !isRealLine(route)),
     ];
     if (sorted.every((route, position) => route.id === routes[position]?.id)) {

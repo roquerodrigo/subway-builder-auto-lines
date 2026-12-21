@@ -1,22 +1,9 @@
 import type { MapDrawing } from '@/application/AutoLines';
+import type { GameMap } from '@/game/GameMap';
 
 export interface PreviewOverlay {
-  clear(): void;
-  show(drawing: MapDrawing): void;
-}
-
-interface GeoJsonSource {
-  setData(data: unknown): void;
-}
-
-interface GlMap {
-  addLayer(layer: unknown): void;
-  addSource(id: string, source: unknown): void;
-  getLayer(id: string): unknown;
-  getSource(id: string): GeoJsonSource | undefined;
-  isStyleLoaded(): boolean;
-  setFilter(layerId: string, filter: unknown): void;
-  setPaintProperty(layerId: string, name: string, value: unknown): void;
+  readonly clear: () => void;
+  readonly show: (drawing: MapDrawing) => void;
 }
 
 export const PREVIEW_SOURCE_ID = 'autolines-preview';
@@ -49,7 +36,7 @@ export class MapOverlay implements PreviewOverlay {
   private retries = 0;
   private retryTimer: null | ReturnType<typeof setTimeout> = null;
 
-  constructor(private readonly currentMap: () => unknown) {}
+  constructor(private readonly currentMap: () => GameMap | null | undefined) {}
 
   clear(): void {
     this.pending = null;
@@ -58,7 +45,7 @@ export class MapOverlay implements PreviewOverlay {
     try {
       this.map()?.getSource(PREVIEW_SOURCE_ID)?.setData(EMPTY_COLLECTION);
     } catch {
-      return;
+      // The game may have torn the map down, and the preview goes with it.
     }
   }
 
@@ -107,8 +94,8 @@ export class MapOverlay implements PreviewOverlay {
     this.startPulse();
   }
 
-  private map(): GlMap | null {
-    return (this.currentMap() ?? null) as GlMap | null;
+  private map(): GameMap | null {
+    return this.currentMap() ?? null;
   }
 
   private pulse(timestamp: number): void {
@@ -158,7 +145,7 @@ export class MapOverlay implements PreviewOverlay {
   }
 }
 
-function ensureLayers(map: GlMap, color: string): void {
+function ensureLayers(map: GameMap, color: string): void {
   if (map.getLayer(GLOW_LAYER_ID) === undefined) {
     map.addLayer({
       filter: LINE_FILTER,

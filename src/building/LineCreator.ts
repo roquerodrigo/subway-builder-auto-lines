@@ -108,7 +108,7 @@ export class LineCreator {
     try {
       this.dependencies.store.state().deleteRoute?.(routeId);
     } catch {
-      return;
+      // The outcome already tells the player that no line was created.
     }
   }
 

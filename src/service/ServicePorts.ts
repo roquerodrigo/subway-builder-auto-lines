@@ -4,11 +4,11 @@ import type { TrainType } from '@/game/TrainType';
 import type { ServiceSettings } from '@/service/ServiceSettings';
 
 export interface GameStateSource {
-  state(): GameState;
+  readonly state: () => GameState;
 }
 
 export interface LineOrdering {
-  sortLines(): void;
+  readonly sortLines: () => void;
 }
 
 export interface ProvisionResult {
@@ -16,21 +16,21 @@ export interface ProvisionResult {
 }
 
 export interface ServiceProvisioner {
-  provision(routeId: string): ProvisionResult;
+  readonly provision: (routeId: string) => ProvisionResult;
 }
 
 export interface SessionIdSource {
-  currentSessionId(): null | string;
+  readonly currentSessionId: () => null | string;
 }
 
 export interface SettingsReader {
-  current(): SettingsState;
+  readonly current: () => SettingsState;
 }
 
 export interface SettingsWriter extends SettingsReader {
-  save(next: ServiceSettings): void;
+  readonly save: (next: ServiceSettings) => void;
 }
 
 export interface TrainTypeLookup {
-  trainType(id: string): TrainType | undefined;
+  readonly trainType: (id: string) => TrainType | undefined;
 }

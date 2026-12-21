@@ -33,14 +33,23 @@ const TRACKS: readonly (readonly [string, string])[] = [
   ['b#2', 'x#1'],
 ];
 
+function platformCenter(platformId: string): Coordinate {
+  const center = PLATFORMS[platformId];
+  if (center === undefined) {
+    throw new Error(`the fixture has no platform ${platformId}`);
+  }
+
+  return center;
+}
+
 function sharedJunction(extraTracks: readonly (readonly [string, string])[] = []): GameState {
   const keyOf = createCoordinateKey();
   const trackGraph = new Map<string, TrackGraphEdge[]>();
   for (const [from, to] of [...TRACKS, ...extraTracks]) {
-    const tail = keyOf(PLATFORMS[from] as Coordinate);
+    const tail = keyOf(platformCenter(from));
     trackGraph.set(tail, [
       ...(trackGraph.get(tail) ?? []),
-      { coordsString: keyOf(PLATFORMS[to] as Coordinate) },
+      { coordsString: keyOf(platformCenter(to)) },
     ]);
   }
 
@@ -67,7 +76,7 @@ describe('PlatformReach', () => {
   it('follows only the stations reachable from the platforms the line uses', () => {
     const network = networkSnapshot(sharedJunction());
     const reach = new PlatformReach(network, 'b', ['b#1']);
-    expect([...network.neighbors('j').keys()].sort()).toEqual(['b', 'p', 'q']);
+    expect([...network.neighbors('j').keys()].toSorted()).toEqual(['b', 'p', 'q']);
     expect(reach.leadsTo('b', 'j')).toBe(true);
     expect(reach.leadsTo('j', 'p')).toBe(true);
     expect(reach.leadsTo('j', 'q')).toBe(false);

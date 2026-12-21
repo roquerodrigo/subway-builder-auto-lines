@@ -190,7 +190,9 @@ export class SessionSettingsRepository implements SettingsWriter {
   }
 
   private notify(): void {
-    for (const listener of [...this.listeners]) {
+    // A listener may subscribe or unsubscribe others while it runs.
+    const notified = [...this.listeners];
+    for (const listener of notified) {
       listener();
     }
   }

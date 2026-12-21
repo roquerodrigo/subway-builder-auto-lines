@@ -24,8 +24,8 @@ export interface Track {
 }
 
 export interface TrackGraph {
-  get(key: string): readonly TrackGraphEdge[] | undefined;
-  has(key: string): boolean;
+  readonly get: (key: string) => readonly TrackGraphEdge[] | undefined;
+  readonly has: (key: string) => boolean;
 }
 
 export interface TrackGraphEdge {

@@ -3,15 +3,31 @@ import type { GameState } from '@/game/GameState';
 import type { Station, StationNode } from '@/game/Station';
 import type { CoordinateKey } from '@/network/CoordinateKey';
 
+interface StationLookups {
+  readonly platformById: ReadonlyMap<string, StationNode>;
+  readonly platformByKey: ReadonlyMap<string, StationNode>;
+  readonly platformOfTrack: ReadonlyMap<string, string>;
+  readonly stationById: ReadonlyMap<string, Station>;
+  readonly stationOfPlatform: ReadonlyMap<string, string>;
+}
+
 export class StationIndex {
+  readonly platformById: ReadonlyMap<string, StationNode>;
+  readonly platformByKey: ReadonlyMap<string, StationNode>;
+  readonly platformOfTrack: ReadonlyMap<string, string>;
+  readonly stationById: ReadonlyMap<string, Station>;
+  readonly stationOfPlatform: ReadonlyMap<string, string>;
+
   private constructor(
     readonly coordinateKey: CoordinateKey,
-    readonly platformById: ReadonlyMap<string, StationNode>,
-    readonly platformByKey: ReadonlyMap<string, StationNode>,
-    readonly platformOfTrack: ReadonlyMap<string, string>,
-    readonly stationOfPlatform: ReadonlyMap<string, string>,
-    readonly stationById: ReadonlyMap<string, Station>,
-  ) {}
+    lookups: StationLookups,
+  ) {
+    this.platformById = lookups.platformById;
+    this.platformByKey = lookups.platformByKey;
+    this.platformOfTrack = lookups.platformOfTrack;
+    this.stationById = lookups.stationById;
+    this.stationOfPlatform = lookups.stationOfPlatform;
+  }
 
   static build(
     state: GameState,
@@ -48,14 +64,13 @@ export class StationIndex {
       }
     }
 
-    return new StationIndex(
-      coordinateKey,
+    return new StationIndex(coordinateKey, {
       platformById,
       platformByKey,
       platformOfTrack,
-      stationOfPlatform,
       stationById,
-    );
+      stationOfPlatform,
+    });
   }
 
   isPocket(stationId: string): boolean {

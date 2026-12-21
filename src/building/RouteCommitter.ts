@@ -5,7 +5,7 @@ import type { GameStateSource } from '@/service/ServicePorts';
 import { RouteEditGuard } from '@/building/RouteEditGuard';
 
 export interface RouteCommitter {
-  commit(routeId: string, closedSequence: readonly StationNode[]): Promise<boolean>;
+  readonly commit: (routeId: string, closedSequence: readonly StationNode[]) => Promise<boolean>;
 }
 
 export class DirectRouteCommitter implements RouteCommitter {
