@@ -1,19 +1,33 @@
+import type { Mock } from 'vitest';
+
 import { describe, expect, it, vi } from 'vitest';
 
+import type { BuildDependencies } from '@/building/BuildContext';
 import type { RouteCommitter } from '@/building/RouteCommitter';
+import type { ExtendPlan } from '@/extend/ExtendPlan';
 
 import { LineExtender } from '@/building/LineExtender';
 import { DirectRouteCommitter } from '@/building/RouteCommitter';
 import { planExtension } from '@/extend/ExtendPlanner';
 import { networkSnapshot } from '@/network/NetworkSnapshot';
 
+import type { FakeGame } from '../support/fakeGame';
+
 import { fakeGame } from '../support/fakeGame';
 import { buildNetwork, point, routeOver } from '../support/network';
+
+interface StraightGame {
+  readonly dependencies: BuildDependencies;
+  readonly game: FakeGame;
+  readonly provision: Mock;
+  readonly shown: ExtendPlan;
+  readonly sortLines: Mock;
+}
 
 function straightGame(
   options: { commits?: boolean; validates?: boolean } = {},
   crossovers: readonly string[] = ['d'],
-) {
+): StraightGame {
   const state = buildNetwork({
     crossovers,
     links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }, { between: ['c', 'd'] }],

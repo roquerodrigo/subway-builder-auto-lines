@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { itemAt } from '@/shared/ItemAt';
 import { NumberField } from '@/ui/components/NumberField';
 import { Spinner } from '@/ui/components/Spinner';
 import { StationList } from '@/ui/components/StationList';
@@ -197,7 +198,7 @@ describe('StationList', () => {
     render(
       <StationList
         color="#d70000"
-        items={[items[1]!]}
+        items={[itemAt(items, 1)]}
         variant="extension"
       />,
     );
@@ -211,12 +212,12 @@ describe('StationList', () => {
       <StationList
         color="#028800"
         items={[
-          items[0]!,
+          itemAt(items, 0),
           {
-            ...items[1]!,
+            ...itemAt(items, 1),
             isAddition: false,
           },
-          items[2]!,
+          itemAt(items, 2),
         ]}
         variant="new-line"
       />,

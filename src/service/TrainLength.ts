@@ -42,6 +42,12 @@ export function statOf(value: number | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+export function statOr(value: number | undefined, fallback: number): number {
+  const stat = statOf(value);
+
+  return stat === 0 ? fallback : stat;
+}
+
 export function trainLength(
   requestedCars: number,
   stats: TrainTypeStats,

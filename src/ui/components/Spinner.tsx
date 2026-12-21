@@ -8,8 +8,7 @@ export interface SpinnerProps {
 
 export function Spinner({ label }: SpinnerProps): JSX.Element {
   return (
-    <div
-      role="status"
+    <output
       style={{
         alignItems: 'center',
         display: 'flex',
@@ -32,6 +31,6 @@ export function Spinner({ label }: SpinnerProps): JSX.Element {
         }}
       />
       <span className="text-sm text-muted-foreground">{label}</span>
-    </div>
+    </output>
   );
 }

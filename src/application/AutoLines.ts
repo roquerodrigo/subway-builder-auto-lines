@@ -10,21 +10,29 @@ export interface ApplyAllOutcome {
 }
 
 export interface AutoLines {
-  allLines(): readonly LineSummary[];
-  applyLineService(routeId: string, service: LineService): LineServiceOutcome;
-  applyToAllLines(): ApplyAllOutcome;
-  createLine(groupKey: string, choices: BranchChoices, color: string): Promise<CreateOutcome>;
-  extendLine(routeId: string, shown: ExtendPlan, choices: ForkChoices): Promise<ExtendOutcome>;
-  extension(routeId: string): ExtensionView | null;
-  growableLines(): readonly LineSummary[];
-  hasAnyLine(): boolean;
-  newLine(groupKey: string): NewLineView | null;
-  orphanGroups(): readonly OrphanGroup[];
-  resetSettings(): void;
-  runningService(routeId: string): LineService | null;
-  saveSettings(next: ServiceSettings): void;
-  settings(): SettingsState;
-  subscribeSettings(listener: () => void): () => void;
+  readonly allLines: () => readonly LineSummary[];
+  readonly applyLineService: (routeId: string, service: LineService) => LineServiceOutcome;
+  readonly applyToAllLines: () => ApplyAllOutcome;
+  readonly createLine: (
+    groupKey: string,
+    choices: BranchChoices,
+    color: string,
+  ) => Promise<CreateOutcome>;
+  readonly extendLine: (
+    routeId: string,
+    shown: ExtendPlan,
+    choices: ForkChoices,
+  ) => Promise<ExtendOutcome>;
+  readonly extension: (routeId: string) => ExtensionView | null;
+  readonly growableLines: () => readonly LineSummary[];
+  readonly hasAnyLine: () => boolean;
+  readonly newLine: (groupKey: string) => NewLineView | null;
+  readonly orphanGroups: () => readonly OrphanGroup[];
+  readonly resetSettings: () => void;
+  readonly runningService: (routeId: string) => LineService | null;
+  readonly saveSettings: (next: ServiceSettings) => void;
+  readonly settings: () => SettingsState;
+  readonly subscribeSettings: (listener: () => void) => () => void;
 }
 
 export type BuildRefusal = 'edit-in-progress' | 'network-changed';
@@ -43,10 +51,10 @@ export type ExtendOutcome =
   | { readonly kind: 'refused'; readonly reason: BuildRefusal };
 
 export interface ExtensionView {
-  drawing(choices: ForkChoices): MapDrawing | null;
+  readonly drawing: (choices: ForkChoices) => MapDrawing | null;
   readonly line: LineSummary;
   readonly plan: ExtendPlan;
-  stationList(choices: ForkChoices): readonly StationListItem[];
+  readonly stationList: (choices: ForkChoices) => readonly StationListItem[];
 }
 
 export type LineServiceOutcome =
@@ -68,11 +76,11 @@ export interface MapDrawing {
 
 export interface NewLineView {
   readonly corridor: NewLineCorridor;
-  drawing(choices: BranchChoices, color: string): MapDrawing | null;
+  readonly drawing: (choices: BranchChoices, color: string) => MapDrawing | null;
   readonly group: OrphanGroup;
   readonly initialColor: string;
-  path(choices: BranchChoices): readonly string[];
-  stationNames(choices: BranchChoices): readonly string[];
+  readonly path: (choices: BranchChoices) => readonly string[];
+  readonly stationNames: (choices: BranchChoices) => readonly string[];
 }
 
 export type SettingsState =

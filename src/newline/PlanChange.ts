@@ -32,6 +32,6 @@ export function newLinePathChanged(
 function forkSignature(corridor: NewLineCorridor): string {
   return corridor.forks
     .flatMap((fork) => fork.options.map((option) => `${fork.atStationId}>${option.key}`))
-    .sort()
+    .toSorted()
     .join('|');
 }

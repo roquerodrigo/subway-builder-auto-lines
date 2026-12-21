@@ -6,6 +6,7 @@ import {
   startPlatforms,
   terminusPlatform,
 } from '@/network/PlatformChoice';
+import { itemAt, lastItem } from '@/shared/ItemAt';
 
 export interface NewLineSequence {
   readonly platformIds: readonly string[];
@@ -19,7 +20,7 @@ export function newLineSequence(
     return null;
   }
   let fallback: NewLineSequence | null = null;
-  for (const start of startPlatforms(network, path[0] as string, path[1] as string)) {
+  for (const start of startPlatforms(network, itemAt(path, 0), itemAt(path, 1))) {
     const sequence = sequenceFrom(network, path, start);
     if (sequence === null) {
       continue;
@@ -41,13 +42,12 @@ function firstReturnPlatform(
 ): string {
   const lastMiddle = outbound.length - 1;
   if (lastMiddle === 0) {
-    return outbound[0] as string;
+    return itemAt(outbound, 0);
   }
-  const stationId = path[lastMiddle] as string;
+  const stationId = itemAt(path, lastMiddle);
+  const keep = itemAt(outbound, lastMiddle);
 
-  const keep = outbound[lastMiddle] as string;
-
-  return backPlatform(network, stationId, keep, path[lastMiddle - 1] as string, terminusPlatformId);
+  return backPlatform(network, stationId, keep, itemAt(path, lastMiddle - 1), terminusPlatformId);
 }
 
 function outboundPlatforms(
@@ -57,8 +57,8 @@ function outboundPlatforms(
 ): null | string[] {
   const outbound = [start];
   for (let position = 1; position < path.length; position++) {
-    const stationId = path[position] as string;
-    const current = outbound.at(-1) as string;
+    const stationId = itemAt(path, position);
+    const current = lastItem(outbound);
     const isTerminus = position === path.length - 1;
     const next = isTerminus
       ? terminusPlatform(network, current, stationId, (candidate) =>
@@ -85,14 +85,14 @@ function sequenceFrom(
   }
   const returning: string[] = [];
   for (let position = path.length - 2; position >= 1; position--) {
-    const stationId = path[position] as string;
+    const stationId = itemAt(path, position);
     const from = returning.at(-1) ?? outbound.at(-1);
     returning.push(
       backPlatform(
         network,
         stationId,
-        outbound[position] as string,
-        path[position - 1] as string,
+        itemAt(outbound, position),
+        itemAt(path, position - 1),
         from,
       ),
     );
@@ -106,6 +106,6 @@ function turnsBackToStart(network: TrackNetwork, platformIds: readonly string[])
 
   return (
     lastBeforeStart !== undefined &&
-    network.adjacentPlatforms(lastBeforeStart).includes(platformIds[0] as string)
+    network.adjacentPlatforms(lastBeforeStart).includes(itemAt(platformIds, 0))
   );
 }

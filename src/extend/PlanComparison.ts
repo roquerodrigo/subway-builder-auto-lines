@@ -36,8 +36,8 @@ export function reconcileChoices(current: ExtendPlan, choices: ForkChoices): For
 function forkSignature(plan: ExtendPlan): string {
   const forks = plan.endpoints
     .flatMap(({ fork }) => (fork === null ? [] : [fork]))
-    .sort((first, second) => first.atStationId.localeCompare(second.atStationId))
-    .map((fork) => [fork.atStationId, fork.options.map((option) => option.terminusId).sort()]);
+    .toSorted((first, second) => first.atStationId.localeCompare(second.atStationId))
+    .map((fork) => [fork.atStationId, fork.options.map((option) => option.terminusId).toSorted()]);
 
   return JSON.stringify(forks);
 }

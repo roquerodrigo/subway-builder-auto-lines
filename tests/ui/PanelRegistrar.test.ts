@@ -5,13 +5,14 @@ import type {
   SubwayBuilderApi,
   SubwayBuilderHooks,
 } from '@/game/SubwayBuilderApi';
+import type * as HostReact from '@/ui/react';
 
 import { PanelGeometry } from '@/ui/PanelGeometry';
 import { PanelRegistrar } from '@/ui/PanelRegistrar';
 import { isReactAvailable } from '@/ui/react';
 
 vi.mock('@/ui/react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/ui/react')>()),
+  ...(await importOriginal<typeof HostReact>()),
   isReactAvailable: vi.fn(() => true),
 }));
 

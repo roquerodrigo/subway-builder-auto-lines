@@ -37,6 +37,15 @@ function stored(): unknown {
   return JSON.parse(window.localStorage.getItem(KEY) ?? 'null');
 }
 
+function windowOf(root: HTMLElement): HTMLElement {
+  const panelWindow = root.parentElement?.parentElement;
+  if (panelWindow == null) {
+    throw new Error('the panel content is outside its window');
+  }
+
+  return panelWindow;
+}
+
 describe('PanelGeometry', () => {
   beforeEach(() => {
     vi.stubGlobal('innerWidth', 1200);
@@ -184,7 +193,7 @@ describe('PanelGeometry', () => {
       });
       new PanelGeometry().clampLive(root);
 
-      const panelWindow = root.parentElement?.parentElement as HTMLElement;
+      const panelWindow = windowOf(root);
       expect([panelWindow.style.left, panelWindow.style.top]).toEqual(['692px', '8px']);
       expect(stored()).toEqual({
         height: 700,
@@ -203,7 +212,7 @@ describe('PanelGeometry', () => {
       });
       new PanelGeometry().clampLive(root);
 
-      expect((root.parentElement?.parentElement as HTMLElement).style.left).toBe('');
+      expect(windowOf(root).style.left).toBe('');
       expect(window.localStorage.getItem(KEY)).toBeNull();
     });
 
@@ -228,7 +237,7 @@ describe('PanelGeometry', () => {
       });
       new PanelGeometry().clampLive(root);
 
-      expect((root.parentElement?.parentElement as HTMLElement).style.left).toBe('8px');
+      expect(windowOf(root).style.left).toBe('8px');
     });
   });
 });

@@ -3,6 +3,7 @@ import type { GameState } from '@/game/GameState';
 import type { StationIndex } from '@/network/StationIndex';
 
 import { planarDistance, planarOffset } from '@/network/PlanarDistance';
+import { itemAt, lastItem } from '@/shared/ItemAt';
 
 const MAX_DETOUR_RATIO = 1.6;
 const DIRECTION_SAMPLE_METERS = 120;
@@ -44,11 +45,11 @@ export class TrackNetwork {
     if (rail === null || rail.length < 2) {
       return null;
     }
-    const origin = rail[0] as Coordinate;
+    const origin = itemAt(rail, 0);
     const far =
       rail.slice(1).find((point) => planarDistance(origin, point) >= DIRECTION_SAMPLE_METERS) ??
-      rail.at(-1);
-    const [dx, dy] = planarOffset(origin, far as Coordinate);
+      lastItem(rail);
+    const [dx, dy] = planarOffset(origin, far);
     const magnitude = Math.hypot(dx, dy);
 
     return magnitude > 0 ? [dx / magnitude, dy / magnitude] : null;
@@ -73,9 +74,9 @@ export class TrackNetwork {
     }
     let length = 0;
     for (let position = 1; position < rail.length; position++) {
-      length += planarDistance(rail[position - 1] as Coordinate, rail[position] as Coordinate);
+      length += planarDistance(itemAt(rail, position - 1), itemAt(rail, position));
     }
-    const direct = planarDistance(rail[0] as Coordinate, rail.at(-1) as Coordinate);
+    const direct = planarDistance(itemAt(rail, 0), lastItem(rail));
 
     return direct > 0 && length > direct * MAX_DETOUR_RATIO;
   }
@@ -114,7 +115,7 @@ export class TrackNetwork {
     }
     let reached: null | string = null;
     for (let cursor = 0; cursor < queue.length && reached === null; cursor++) {
-      const current = queue[cursor] as string;
+      const current = itemAt(queue, cursor);
       if (!starts.has(current) && targets.has(current)) {
         reached = current;
         continue;
@@ -143,8 +144,8 @@ export class TrackNetwork {
   railPath(stationIds: readonly string[]): Coordinate[] {
     const polyline: Coordinate[] = [];
     for (let position = 1; position < stationIds.length; position++) {
-      const from = stationIds[position - 1] as string;
-      const to = stationIds[position] as string;
+      const from = itemAt(stationIds, position - 1);
+      const to = itemAt(stationIds, position);
       const rail = this.rail(from, to);
       if (rail !== null && rail.length >= 2) {
         appendSegment(polyline, rail);
@@ -196,7 +197,7 @@ export class TrackNetwork {
     const startKey = this.index.coordinateKey(start.center);
     const seen = new Set([startKey]);
     const queue = [startKey];
-    const found: string[] = [];
+    const found = new Set<string>();
     for (const key of queue) {
       for (const edge of graph.get(key) ?? []) {
         if (seen.has(edge.coordsString)) {
@@ -205,16 +206,14 @@ export class TrackNetwork {
         seen.add(edge.coordsString);
         const platform = this.index.platformByKey.get(edge.coordsString);
         if (platform !== undefined && platform.id !== platformId) {
-          if (!found.includes(platform.id)) {
-            found.push(platform.id);
-          }
+          found.add(platform.id);
           continue;
         }
         queue.push(edge.coordsString);
       }
     }
 
-    return found;
+    return [...found];
   }
 
   private segments(): Map<string, readonly Coordinate[]> {
@@ -231,7 +230,7 @@ export class TrackNetwork {
       const from = this.index.coordinateKey(first);
       const to = this.index.coordinateKey(last);
       segments.set(`${from}${PAIR_SEPARATOR}${to}`, track.coords);
-      segments.set(`${to}${PAIR_SEPARATOR}${from}`, [...track.coords].reverse());
+      segments.set(`${to}${PAIR_SEPARATOR}${from}`, track.coords.toReversed());
     }
     this.segmentCache = segments;
 

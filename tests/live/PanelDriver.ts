@@ -1,4 +1,8 @@
+import { isRecord } from '@/shared/UnknownRecord';
+
 import type { GameControl } from './GameControl';
+
+import { isStringList } from './GameControl';
 
 export interface PanelSnapshot {
   readonly selects: readonly {
@@ -63,11 +67,32 @@ export class PanelDriver {
   }
 
   private async run(body: string): Promise<PanelSnapshot> {
-    return this.control.evaluate<PanelSnapshot>(`(async () => {
+    return this.control.evaluate(
+      `(async () => {
       ${PANEL_SCRIPT}
       await ensureOpen()
       ${body}
       return snapshot()
-    })()`);
+    })()`,
+      isPanelSnapshot,
+    );
   }
+}
+
+function isPanelSelect(value: unknown): value is PanelSnapshot['selects'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.label === 'string' &&
+    isStringList(value.options) &&
+    typeof value.value === 'string'
+  );
+}
+
+function isPanelSnapshot(value: unknown): value is PanelSnapshot {
+  return (
+    isRecord(value) &&
+    typeof value.text === 'string' &&
+    Array.isArray(value.selects) &&
+    value.selects.every(isPanelSelect)
+  );
 }

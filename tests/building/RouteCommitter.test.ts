@@ -39,7 +39,7 @@ describe('DirectRouteCommitter', () => {
 });
 
 describe('EditorRouteCommitter', () => {
-  const editorState = (success: boolean) => {
+  const editorState = (success: boolean): { calls: string[]; state: GameState } => {
     const calls: string[] = [];
     const state: GameState = {
       ...baseState,

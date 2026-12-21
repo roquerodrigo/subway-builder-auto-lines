@@ -43,7 +43,7 @@ export function deferred<T>(): {
 }
 
 export function isDisabled(element: HTMLElement): boolean {
-  return (element as HTMLButtonElement).disabled;
+  return 'disabled' in element && element.disabled === true;
 }
 
 export function isPresent(text: string): boolean {

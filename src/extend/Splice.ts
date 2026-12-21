@@ -1,6 +1,7 @@
 import type { TrackNetwork } from '@/network/TrackNetwork';
 
 import { backPlatform, nextPlatform, terminusPlatform } from '@/network/PlatformChoice';
+import { itemAt, lastItem } from '@/shared/ItemAt';
 
 export interface SpliceResult {
   readonly newTerminusId: null | string;
@@ -79,8 +80,8 @@ function inboundPlatforms(
 ): string[] {
   const inbound: string[] = [];
   for (let position = steps.length - 2; position >= 0; position--) {
-    const step = steps[position] as ChainStep;
-    const from = inbound.at(-1) ?? (steps.at(-1) as ChainStep).platformId;
+    const step = itemAt(steps, position);
+    const from = inbound.at(-1) ?? lastItem(steps).platformId;
     const toward = steps[position - 1]?.stationId ?? terminusId;
     inbound.push(backPlatform(network, step.stationId, step.platformId, toward, from));
   }

@@ -1,4 +1,5 @@
 import type { HeadwayMinutes, LineService, ServiceSettings } from '@/service/ServiceSettings';
+import type { UnknownRecord } from '@/shared/UnknownRecord';
 
 import {
   DEFAULT_SERVICE_SETTINGS,
@@ -7,8 +8,7 @@ import {
   MIN_CARS_PER_TRAIN,
   MIN_HEADWAY_MINUTES,
 } from '@/service/ServiceSettings';
-
-type UnknownRecord = Readonly<Record<string, unknown>>;
+import { isRecord } from '@/shared/UnknownRecord';
 
 const HEADWAY_PERIODS = ['peak', 'midday', 'offPeak', 'night'] as const;
 
@@ -99,9 +99,7 @@ export function withRouteService(
 }
 
 function asRecord(value: unknown): null | UnknownRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as UnknownRecord)
-    : null;
+  return isRecord(value) ? value : null;
 }
 
 function sanitizeBoolean(value: unknown, fallback: boolean): boolean {

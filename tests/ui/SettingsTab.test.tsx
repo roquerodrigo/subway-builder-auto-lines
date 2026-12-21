@@ -141,7 +141,7 @@ describe('Settings tab', () => {
     renderSettingsTab(autoLines);
     fireEvent.click(actionButton('Apply to every line'));
 
-    screen.getByText('Error: no store');
+    expect(isPresent('Error: no store')).toBe(true);
   });
 
   it('cannot apply in a city without lines', () => {

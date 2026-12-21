@@ -235,7 +235,7 @@ describe('Per line tab', () => {
     type('Peak', '3');
     fireEvent.click(actionButton('Apply to Line 1'));
 
-    screen.getByText('Error: store missing');
+    expect(isPresent('Error: store missing')).toBe(true);
   });
 
   it('drops the draft and the status when another line is picked or options reload', () => {

@@ -65,7 +65,7 @@ describe('plansDiffer', () => {
     const { network, plan, route } = longBranch;
     const reordered = withFork(plan, (fork) => ({
       ...fork,
-      options: [...fork.options].reverse(),
+      options: fork.options.toReversed(),
     }));
     expect(plansDiffer(reordered, plan, network, route, { c: 'e' })).toBe(false);
   });
@@ -99,7 +99,7 @@ describe('plansDiffer', () => {
     };
     const swapped = {
       ...twoForks,
-      endpoints: [...twoForks.endpoints].reverse(),
+      endpoints: twoForks.endpoints.toReversed(),
     };
     expect(plansDiffer(twoForks, swapped, network, route, {})).toBe(false);
   });

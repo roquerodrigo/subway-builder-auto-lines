@@ -6,7 +6,7 @@ import type { GameStateSource } from '@/service/ServicePorts';
 export interface FakeGame extends GameStateSource {
   readonly appliedSequences: string[][];
   readonly deletedRoutes: string[];
-  patch(changes: Partial<GameState>): void;
+  readonly patch: (changes: Partial<GameState>) => void;
 }
 
 export interface FakeGameOptions {

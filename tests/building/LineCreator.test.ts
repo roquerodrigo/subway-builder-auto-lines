@@ -1,5 +1,9 @@
+import type { Mock } from 'vitest';
+
 import { describe, expect, it, vi } from 'vitest';
 
+import type { BuildDependencies } from '@/building/BuildContext';
+import type { ShownNewLine } from '@/building/LineCreator';
 import type { RouteCommitter } from '@/building/RouteCommitter';
 import type { GameState } from '@/game/GameState';
 
@@ -10,16 +14,26 @@ import { planCorridor } from '@/newline/CorridorPlanner';
 import { LineColorPalette } from '@/newline/LineColorPalette';
 import { findOrphanGroups } from '@/newline/OrphanGroups';
 
+import type { FakeGame } from '../support/fakeGame';
+
 import { fakeGame } from '../support/fakeGame';
 import { buildNetwork, point } from '../support/network';
 
 const palette = new LineColorPalette();
 
+interface GroupGame {
+  readonly dependencies: BuildDependencies;
+  readonly game: FakeGame;
+  readonly provision: Mock;
+  readonly shown: ShownNewLine;
+  readonly sortLines: Mock;
+}
+
 function groupGame(
   options: { commits?: boolean; validates?: boolean } = {},
   extra: Partial<GameState> = {},
   crossovers: readonly string[] = ['a', 'c'],
-) {
+): GroupGame {
   const state = buildNetwork({
     crossovers,
     links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }],

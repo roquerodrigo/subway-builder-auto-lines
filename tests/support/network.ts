@@ -7,6 +7,7 @@ import type { TrackNetwork } from '@/network/TrackNetwork';
 
 import { createCoordinateKey } from '@/network/CoordinateKey';
 import { networkSnapshot } from '@/network/NetworkSnapshot';
+import { itemAt, lastItem } from '@/shared/ItemAt';
 
 export interface LinkSpec {
   readonly between: readonly [string, string];
@@ -39,61 +40,54 @@ const PLATFORM_OFFSET_DEGREES = 0.00002;
 const GRID_UNIT_DEGREES = 0.01;
 const CROSSOVER_OFFSET_DEGREES = 0.001;
 
+class TrackLayer {
+  readonly graph = new Map<string, TrackGraphEdge[]>();
+  readonly tracks: Track[] = [];
+  private readonly built = new Set<string>();
+  private readonly keyOf = createCoordinateKey();
+
+  connect(coords: readonly Coordinate[], oneWay: boolean): void {
+    const from = this.keyOf(itemAt(coords, 0));
+    const to = this.keyOf(lastItem(coords));
+    if (this.built.has(`${from}>${to}`)) {
+      return;
+    }
+    this.built.add(`${from}>${to}`);
+    this.tracks.push({
+      coords,
+      id: `track-${this.tracks.length}`,
+      reversable: !oneWay,
+    });
+    this.addEdge(from, to);
+    if (!oneWay) {
+      this.addEdge(to, from);
+    }
+  }
+
+  private addEdge(tail: string, head: string): void {
+    this.graph.set(tail, [...(this.graph.get(tail) ?? []), { coordsString: head }]);
+  }
+}
+
 export function buildNetwork(spec: NetworkSpec): GameState {
-  const keyOf = createCoordinateKey();
   const stations: Station[] = [];
   const stationNodes: StationNode[] = [];
-  const platformsByStation = new Map<string, Coordinate[]>();
+  const platformsByStation = new Map<string, readonly Coordinate[]>();
   for (const station of spec.stations) {
-    const count = station.platforms ?? 2;
-    const platforms: Coordinate[] = Array.from({ length: count }, (_, side) => [
-      station.at[0],
-      station.at[1] + PLATFORM_OFFSET_DEGREES * (count === 1 ? 0 : 1 - 2 * side),
-    ]);
+    const platforms = platformCenters(station);
     platformsByStation.set(station.id, platforms);
-    const platformIds = platforms.map((_, side) => `${station.id}#${side + 1}`);
-    platformIds.forEach((id, side) => {
-      stationNodes.push({
-        center: platforms[side] as Coordinate,
-        id,
-        trackIds: [platformTrackId(id)],
-      });
-    });
+    const nodes = platforms.map((center, side) => stationNode(`${station.id}#${side + 1}`, center));
+    stationNodes.push(...nodes);
     stations.push({
       coords: station.at,
       id: station.id,
       name: station.name ?? station.id.toUpperCase(),
       routeIds: station.routeIds ?? [],
-      stNodeIds: platformIds,
+      stNodeIds: nodes.map((node) => node.id),
       ...(station.noBoarding === true ? { noBoarding: true } : {}),
     });
   }
-  const tracks: Track[] = [];
-  const graph = new Map<string, TrackGraphEdge[]>();
-  const built = new Set<string>();
-  const connect = (coords: readonly Coordinate[], oneWay: boolean): void => {
-    const from = keyOf(coords[0] as Coordinate);
-    const to = keyOf(coords.at(-1) as Coordinate);
-    if (built.has(`${from}>${to}`)) {
-      return;
-    }
-    built.add(`${from}>${to}`);
-    tracks.push({
-      coords,
-      id: `track-${tracks.length}`,
-      reversable: !oneWay,
-    });
-    const pairs: [string, string][] = oneWay
-      ? [[from, to]]
-      : [
-          [from, to],
-          [to, from],
-        ];
-    for (const [tail, head] of pairs) {
-      graph.set(tail, [...(graph.get(tail) ?? []), { coordsString: head }]);
-    }
-  };
-  const platformsOf = (stationId: string): Coordinate[] => {
+  const platformsOf = (stationId: string): readonly Coordinate[] => {
     const found = platformsByStation.get(stationId);
     if (found === undefined) {
       throw new Error(`the spec links an unknown station: ${stationId}`);
@@ -101,51 +95,10 @@ export function buildNetwork(spec: NetworkSpec): GameState {
 
     return found;
   };
+  const layer = new TrackLayer();
   for (const link of spec.links ?? []) {
-    const [from, to] = link.between;
-    const fromPlatforms = platformsOf(from);
-    const toPlatforms = platformsOf(to);
-    const sides = Math.min(fromPlatforms.length, toPlatforms.length);
-    for (let side = 0; side < sides; side++) {
-      const lift = (coordinate: Coordinate): Coordinate => [
-        coordinate[0],
-        coordinate[1] + PLATFORM_OFFSET_DEGREES * (sides === 1 ? 0 : 1 - 2 * side),
-      ];
-      const stops = [
-        fromPlatforms[side] as Coordinate,
-        ...(link.junctions ?? []).map(lift),
-        toPlatforms[side] as Coordinate,
-      ];
-      const shape = (link.junctions?.length ?? 0) > 0 ? [] : (link.shape ?? []).map(lift);
-      for (let position = 1; position < stops.length; position++) {
-        const legShape = position === 1 ? shape : [];
-        connect(
-          [stops[position - 1] as Coordinate, ...legShape, stops[position] as Coordinate],
-          link.oneWay === true,
-        );
-      }
-    }
+    layLink(layer, link, platformsOf(link.between[0]), platformsOf(link.between[1]));
   }
-  const trackGroups: TrackGroup[] = (spec.crossovers ?? []).flatMap((stationId) => {
-    const at = spec.stations.find((station) => station.id === stationId)?.at;
-    if (at === undefined) {
-      return [];
-    }
-    const centerLine: Coordinate[] = [
-      [at[0] + CROSSOVER_OFFSET_DEGREES, at[1]],
-      [at[0] + 2 * CROSSOVER_OFFSET_DEGREES, at[1]],
-    ];
-
-    return [
-      {
-        centerLine,
-        id: `crossover-${stationId}`,
-        trackIds: [],
-        trackLanesType: 'parallel',
-        type: 'scissors-crossover',
-      },
-    ];
-  });
 
   return {
     money: 0,
@@ -153,9 +106,9 @@ export function buildNetwork(spec: NetworkSpec): GameState {
     routes: [],
     stations,
     stNodes: stationNodes,
-    trackGraph: graph,
-    trackGroups,
-    tracks,
+    trackGraph: layer.graph,
+    trackGroups: crossoverGroups(spec),
+    tracks: layer.tracks,
   };
 }
 
@@ -227,4 +180,73 @@ export function routeStoppingAt(
   }
 
   return routeOver(state, kept, id, passed);
+}
+
+function crossoverGroups(spec: NetworkSpec): TrackGroup[] {
+  return (spec.crossovers ?? []).flatMap((stationId) => {
+    const at = spec.stations.find((station) => station.id === stationId)?.at;
+    if (at === undefined) {
+      return [];
+    }
+    const centerLine: Coordinate[] = [
+      [at[0] + CROSSOVER_OFFSET_DEGREES, at[1]],
+      [at[0] + 2 * CROSSOVER_OFFSET_DEGREES, at[1]],
+    ];
+
+    return [
+      {
+        centerLine,
+        id: `crossover-${stationId}`,
+        trackIds: [],
+        trackLanesType: 'parallel',
+        type: 'scissors-crossover',
+      },
+    ];
+  });
+}
+
+function layLink(
+  layer: TrackLayer,
+  link: LinkSpec,
+  fromPlatforms: readonly Coordinate[],
+  toPlatforms: readonly Coordinate[],
+): void {
+  const sides = Math.min(fromPlatforms.length, toPlatforms.length);
+  for (let side = 0; side < sides; side++) {
+    const lift = (coordinate: Coordinate): Coordinate => [
+      coordinate[0],
+      coordinate[1] + sideOffset(side, sides),
+    ];
+    const junctions = (link.junctions ?? []).map(lift);
+    const stops = [itemAt(fromPlatforms, side), ...junctions, itemAt(toPlatforms, side)];
+    const shape = junctions.length > 0 ? [] : (link.shape ?? []).map(lift);
+    for (let position = 1; position < stops.length; position++) {
+      const legShape = position === 1 ? shape : [];
+      layer.connect(
+        [itemAt(stops, position - 1), ...legShape, itemAt(stops, position)],
+        link.oneWay === true,
+      );
+    }
+  }
+}
+
+function platformCenters(station: StationSpec): Coordinate[] {
+  const count = station.platforms ?? 2;
+
+  return Array.from({ length: count }, (_, side) => [
+    station.at[0],
+    station.at[1] + sideOffset(side, count),
+  ]);
+}
+
+function sideOffset(side: number, sides: number): number {
+  return PLATFORM_OFFSET_DEGREES * (sides === 1 ? 0 : 1 - 2 * side);
+}
+
+function stationNode(id: string, center: Coordinate): StationNode {
+  return {
+    center,
+    id,
+    trackIds: [platformTrackId(id)],
+  };
 }

@@ -1,6 +1,10 @@
+import { isRecord } from '@/shared/UnknownRecord';
+
 import type { Scenario } from '../scenarios/ScenarioCatalog';
 import type { LinkSpec } from '../support/network';
 import type { GameControl } from './GameControl';
+
+import { isStringList } from './GameControl';
 
 interface PlacedStation {
   readonly stationId: string;
@@ -30,11 +34,15 @@ const subtract = (first: Vector, second: Vector): Vector => [
 const scale = (vector: Vector, factor: number): Vector => [vector[0] * factor, vector[1] * factor];
 const dot = (first: Vector, second: Vector): number => first[0] * second[0] + first[1] * second[1];
 const magnitude = (vector: Vector): number => Math.hypot(vector[0], vector[1]);
-const unit = (vector: Vector): Vector => scale(vector, 1 / (magnitude(vector) || 1));
+const unit = (vector: Vector): Vector => {
+  const length = magnitude(vector);
+
+  return length === 0 ? vector : scale(vector, 1 / length);
+};
 const mean = (vectors: readonly Vector[]): Vector =>
   scale(
     vectors.reduce<Vector>((sum, vector) => add(sum, vector), [0, 0]),
-    1 / (vectors.length || 1),
+    1 / Math.max(vectors.length, 1),
   );
 const cross = (first: Vector, second: Vector): number =>
   first[0] * second[1] - first[1] * second[0];
@@ -61,10 +69,10 @@ export class LiveNetworkBuilder {
 
   async addCrossoverBeside(stationId: string, neighborId: string): Promise<void> {
     const end = this.endToward(stationId, neighborId);
-    await this.control.call('add_crossover', {
+    await this.control.request('add_crossover', {
       coords: rounded(add(end.point, scale(end.tangent, CROSSOVER_OFFSET_DEGREES))),
     });
-    await this.control.call('build_blueprints');
+    await this.control.request('build_blueprints');
   }
 
   async build(stationIds: ReadonlySet<string>, links: readonly LinkSpec[]): Promise<void> {
@@ -74,7 +82,7 @@ export class LiveNetworkBuilder {
       }
       const center = this.center(spec.id);
       const halfAxis = scale(this.axis(spec.id), HALF_PLATFORM_DEGREES);
-      const result = await this.control.call<PlacedStation>('place_station', {
+      const result = await this.control.call('place_station', isPlacedStation, {
         autoCrossovers: this.autoCrossovers,
         end: rounded(add(center, halfAxis)),
         forceStraight: true,
@@ -88,10 +96,10 @@ export class LiveNetworkBuilder {
         this.alignment(link.between[0], link.between[1]),
         this.alignment(link.between[1], link.between[0]),
       );
-    for (const link of [...links].sort((one, other) => alignment(one) - alignment(other))) {
+    for (const link of links.toSorted((one, other) => alignment(one) - alignment(other))) {
       await this.drawLink(link);
     }
-    await this.control.call('build_blueprints');
+    await this.control.request('build_blueprints');
   }
 
   nameOf(stationId: string): string {
@@ -110,7 +118,7 @@ export class LiveNetworkBuilder {
       cross(end.tangent, unit(subtract(this.center(other), this.center(stationId))));
     const sharing = this.neighborsOf(stationId)
       .filter((other) => this.endToward(stationId, other).sign === end.sign)
-      .sort((one, other) => lateral(other) - lateral(one));
+      .toSorted((one, other) => lateral(other) - lateral(one));
     if (sharing.length < 2) {
       return end;
     }
@@ -175,7 +183,7 @@ export class LiveNetworkBuilder {
 
   private async draw(points: readonly Vector[]): Promise<void> {
     try {
-      await this.control.call('draw_track', {
+      await this.control.request('draw_track', {
         autoCrossovers: this.autoCrossovers,
         points: points.map(rounded),
       });
@@ -246,4 +254,8 @@ function curve(start: Vector, startTangent: Vector, end: Vector, endTangent: Vec
       add(scale(secondControl, 3 * remaining * along * along), scale(end, along ** 3)),
     );
   });
+}
+
+function isPlacedStation(value: unknown): value is PlacedStation {
+  return isRecord(value) && typeof value.stationId === 'string' && isStringList(value.stNodeIds);
 }

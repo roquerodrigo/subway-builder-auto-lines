@@ -3,6 +3,7 @@ import type { NewLineBranch, NewLineCorridor, NewLineFork } from '@/newline/NewL
 
 import { leafPaths } from '@/network/BranchExplorer';
 import { longestCorridor } from '@/network/Corridor';
+import { itemAt, lastItem } from '@/shared/ItemAt';
 
 type CorridorEnd = NewLineFork['end'];
 
@@ -15,7 +16,7 @@ export function attachBranch(
   end: CorridorEnd,
   branch: readonly string[],
 ): string[] {
-  return end === 'start' ? [...[...branch].reverse(), ...path] : [...path, ...branch];
+  return end === 'start' ? [...branch.toReversed(), ...path] : [...path, ...branch];
 }
 
 export function planCorridor(
@@ -63,13 +64,13 @@ function branchOptions(
   neighborsOf: NeighborLookup,
 ): NewLineBranch[] {
   const junction = junctionOf(path, end);
-  const base = (end === 'start' ? path[1] : path.at(-2)) as string;
+  const base = itemAt(path, end === 'start' ? 1 : path.length - 2);
   // leafPaths gives the junction no parent, so its incoming station is its neighbor on the corridor.
   const folds = (previous: null | string, current: string, next: string): boolean =>
     network.bendsBack(current, previous ?? base, next);
 
   return leafPaths(junction, neighborsOf, new Set(path), folds).map((stationIds) => {
-    const leaf = stationIds.at(-1) as string;
+    const leaf = lastItem(stationIds);
 
     return {
       key: leaf,
@@ -95,5 +96,5 @@ function directNeighborLookup(network: TrackNetwork, group: ReadonlySet<string>)
 }
 
 function junctionOf(path: readonly string[], end: CorridorEnd): string {
-  return (end === 'start' ? path[0] : path.at(-1)) as string;
+  return end === 'start' ? itemAt(path, 0) : lastItem(path);
 }

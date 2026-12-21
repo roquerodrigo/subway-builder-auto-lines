@@ -212,7 +212,7 @@ export function newLineView(
       if (chosen !== undefined) {
         stations =
           fork.end === 'start'
-            ? [...[...chosen.stationIds].reverse(), ...stations]
+            ? [...chosen.stationIds.toReversed(), ...stations]
             : [...stations, ...chosen.stationIds];
       }
     }
@@ -236,7 +236,7 @@ export function newLineView(
 
 export function orphanGroup(stationIds: readonly string[]): OrphanGroup {
   return {
-    key: [...stationIds].sort().join('|'),
+    key: stationIds.toSorted().join('|'),
     label: `${stationName(stationIds[0] ?? '')} ↔ ${stationName(stationIds.at(-1) ?? '')}`,
     stationIds,
   };

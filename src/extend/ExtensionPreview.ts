@@ -65,7 +65,7 @@ export function extensionStationList(
   for (const stationId of plan.lineStationIds) {
     const additions = additionsAt.get(stationId) ?? [];
     const isFirst = stationId === firstStationId;
-    const rows = isFirst ? [...[...additions].reverse(), stationId] : [stationId, ...additions];
+    const rows = isFirst ? [...additions.toReversed(), stationId] : [stationId, ...additions];
     for (const rowStationId of rows) {
       list(rowStationId, rowStationId !== stationId || skipped.has(stationId));
     }

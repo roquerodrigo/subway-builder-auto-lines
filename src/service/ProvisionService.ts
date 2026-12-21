@@ -70,7 +70,11 @@ export class ProvisionService implements ServiceProvisioner {
         : {}),
     };
     state.setRoutes?.(withRoute(routes, provisioned), false);
-    this.carInventory.ensure(provisioned, stats, allowedMaximum || carsPerTrain);
+    this.carInventory.ensure(
+      provisioned,
+      stats,
+      allowedMaximum === 0 ? carsPerTrain : allowedMaximum,
+    );
     this.fleetCapacity.ensure(provisioned);
 
     const needsYard = this.store.state().yardsEnabled === true && !hasYard(provisioned);

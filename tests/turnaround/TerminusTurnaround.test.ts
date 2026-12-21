@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GameState } from '@/game/GameState';
+import type { Station } from '@/game/Station';
 import type { TrackGroup } from '@/game/Track';
 
 import { noTurnaroundAt, stationsWithoutTurnaround } from '@/turnaround/TerminusTurnaround';
 
-const station = (id: string, coords?: readonly [number, number], trackGroupId?: string) => ({
+const station = (
+  id: string,
+  coords?: readonly [number, number],
+  trackGroupId?: string,
+): Station => ({
   id,
   name: id.toUpperCase(),
   ...(coords === undefined ? {} : { coords }),

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { growableRoutes, planExtension } from '@/extend/ExtendPlanner';
 import { forkOf } from '@/extend/ExtensionCandidates';
 import { extensionSequence } from '@/extend/ExtensionSequence';
+import { itemAt } from '@/shared/ItemAt';
 
 import type { NetworkSpec } from '../support/network';
 
@@ -48,13 +49,12 @@ describe('planExtension, spec §12.2', () => {
         stationId: 'c',
       },
     ]);
-    const [first] = plan.endpoints;
     const afterFirst = extensionSequence(
       network,
       route,
       {
         ...plan,
-        endpoints: [first!],
+        endpoints: [itemAt(plan.endpoints, 0)],
       },
       {},
     );

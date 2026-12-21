@@ -8,11 +8,14 @@ import { StationList } from '@/ui/components/StationList';
 import { TabLayout } from '@/ui/components/TabLayout';
 import { EmptyState } from '@/ui/components/Text';
 import { DEFAULT_LINE_COLOR } from '@/ui/components/theme';
+import { useAutoSelect } from '@/ui/hooks/useAutoSelect';
 import { useMapDrawing } from '@/ui/hooks/useMapDrawing';
 import { useRecomputedOn } from '@/ui/hooks/useRecomputedOn';
 import { pruneForkChoices } from '@/ui/panel/ChoicePruning';
 import { errorStatus, extendStatus, NO_LINES_IN_CITY } from '@/ui/panel/PanelCopy';
 import { Fragment, h, React } from '@/ui/react';
+
+type ExtendTools = Pick<TabProps, 'autoLines' | 'dispatch' | 'notify'>;
 
 interface ExtensionPreviewProps {
   readonly busy: boolean;
@@ -48,56 +51,30 @@ export function ExtendTab({
   const drawing = React.useMemo(() => view?.drawing(choices) ?? null, [view, choices]);
   useMapDrawing(overlay, drawing);
 
-  React.useEffect(() => {
-    const firstLine = scan.lines[0];
-    if (firstLine === undefined) {
-      if (state.selection !== null) {
-        dispatch({
-          selection: null,
-          type: 'auto-select',
-        });
-      }
-    } else if (selectedLine === null) {
-      dispatch({
-        selection: firstLine.id,
-        type: 'auto-select',
-      });
-    }
+  useAutoSelect({
+    dispatch,
+    firstOption: scan.lines[0]?.id,
+    isPaused: false,
+    isSelectionOffered: selectedLine !== null,
+    selection: state.selection,
   });
-
-  const extend = async (): Promise<void> => {
-    if (view === null) {
-      return;
-    }
-    dispatch({
-      status: 'Applying…',
-      type: 'start',
-    });
-    let status: string;
-    let keepForkChoices = false;
-    try {
-      const outcome = await autoLines.extendLine(view.line.id, view.plan, choices);
-      status = extendStatus(outcome);
-      keepForkChoices =
-        outcome.kind === 'no-turnaround' ||
-        (outcome.kind === 'refused' && outcome.reason === 'network-changed');
-      if (outcome.kind === 'extended') {
-        notify('Line extended!', 'success');
-      }
-    } catch (error) {
-      status = errorStatus(error);
-    }
-    dispatch({
-      keepForkChoices,
-      status,
-      type: 'extend-finished',
-    });
-  };
 
   const action = {
     enabled: !state.busy && settingsState.status === 'ready' && view?.plan.hasAction === true,
     label: 'Extend',
-    run: extend,
+    run: async (): Promise<void> => {
+      if (view !== null) {
+        await extendLine(
+          {
+            autoLines,
+            dispatch,
+            notify,
+          },
+          view,
+          choices,
+        );
+      }
+    },
   };
 
   return (
@@ -138,6 +115,36 @@ export function ExtendTab({
       )}
     </TabLayout>
   );
+}
+
+async function extendLine(
+  { autoLines, dispatch, notify }: ExtendTools,
+  view: ExtensionView,
+  choices: ForkChoices,
+): Promise<void> {
+  dispatch({
+    status: 'Applying…',
+    type: 'start',
+  });
+  let status: string;
+  let keepForkChoices = false;
+  try {
+    const outcome = await autoLines.extendLine(view.line.id, view.plan, choices);
+    status = extendStatus(outcome);
+    keepForkChoices =
+      outcome.kind === 'no-turnaround' ||
+      (outcome.kind === 'refused' && outcome.reason === 'network-changed');
+    if (outcome.kind === 'extended') {
+      notify('Line extended!', 'success');
+    }
+  } catch (error) {
+    status = errorStatus(error);
+  }
+  dispatch({
+    keepForkChoices,
+    status,
+    type: 'extend-finished',
+  });
 }
 
 function ExtensionPreview({ busy, choices, dispatch, view }: ExtensionPreviewProps): JSX.Element {
