@@ -1,4 +1,4 @@
 export interface Train {
-  readonly id: string
-  readonly routeId: string
+  readonly id: string;
+  readonly routeId: string;
 }

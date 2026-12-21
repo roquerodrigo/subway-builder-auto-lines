@@ -1,4 +1,4 @@
-export type FoldTest = (previous: null | string, current: string, next: string) => boolean
+export type FoldTest = (previous: null | string, current: string, next: string) => boolean;
 
 export function leafPaths(
   root: string,
@@ -6,33 +6,35 @@ export function leafPaths(
   blocked: ReadonlySet<string>,
   folds?: FoldTest,
 ): string[][] {
-  const parentOf = new Map<string, null | string>([[root, null]])
-  const discovered: string[] = []
-  const queue: string[] = [root]
+  const parentOf = new Map<string, null | string>([[root, null]]);
+  const discovered: string[] = [];
+  const queue: string[] = [root];
   for (const current of queue) {
     for (const neighbor of neighborsOf(current)) {
       if (neighbor === root || blocked.has(neighbor) || parentOf.has(neighbor)) {
-        continue
+        continue;
       }
       if (folds?.(parentOf.get(current) ?? null, current, neighbor) === true) {
-        continue
+        continue;
       }
-      parentOf.set(neighbor, current)
-      queue.push(neighbor)
-      discovered.push(neighbor)
+      parentOf.set(neighbor, current);
+      queue.push(neighbor);
+      discovered.push(neighbor);
     }
   }
-  const parents = new Set([...parentOf.values()].filter((parent): parent is string => parent !== null))
+  const parents = new Set(
+    [...parentOf.values()].filter((parent): parent is string => parent !== null),
+  );
 
   return discovered
     .filter((stationId) => !parents.has(stationId))
     .map((leaf) => {
-      const path: string[] = []
+      const path: string[] = [];
       for (let stationId: null | string = leaf; stationId !== null && stationId !== root;) {
-        path.unshift(stationId)
-        stationId = parentOf.get(stationId) ?? null
+        path.unshift(stationId);
+        stationId = parentOf.get(stationId) ?? null;
       }
 
-      return path
-    })
+      return path;
+    });
 }

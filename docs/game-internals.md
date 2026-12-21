@@ -50,7 +50,7 @@ lag one frame. Route, track and settings writes stay on the main store.
   the two station tracks meeting at the center (usually `X@@1`/`X@@2` from a midpoint split,
   in `tracks` order — no direction meaning).
 - `station = { id (= trackGroupId), companyId, name, coords, trackIds, trackGroupId,
-  buildType, stNodeIds, routeIds, stationType, createdAt, noBoarding?, maxCars? }`;
+buildType, stNodeIds, routeIds, stationType, createdAt, noBoarding?, maxCars? }`;
   `nearbyStations` is added by `setStations`. `stNodeIds` order follows the station tracks'
   order in `state.tracks`.
 - Platform track `type` is `"station"` for stations with ≤ 2 lanes and `"express-station"`
@@ -64,7 +64,7 @@ lag one frame. Route, track and settings writes stay on the main store.
 ## 3. Connectivity — `trackGraph`
 
 - `Map<key, edge[]>` built by `buildTrackGraph({ tracks, allowedBuildTypes:
-  ["constructed"], excludeYardTracks: true })` inside `setTracks`: only **constructed,
+["constructed"], excludeYardTracks: true })` inside `setTracks`: only **constructed,
   non-yard** tracks are in it (blueprints never).
 - **Key** (`strCoords`): `[lng, lat]` rounded to `RULES.COORD_PRECISION` decimals (default
   6, moddable; existing geometry is not re-rounded when it changes), then
@@ -72,7 +72,7 @@ lag one frame. Route, track and settings writes stay on the main store.
   in older versions are the southern and northern hemispheres of this one rule.
   `stNode.center` comes from `unStrCoords(key)`, so keys built from centers always match.
 - `edge = { trackId, trackLength, coordsString, trackIsReversed, departBearing,
-  arriveBearing, trackIsCrossover, trackIsYard, trackTypeId }`. A track yields the reverse
+arriveBearing, trackIsCrossover, trackIsYard, trackTypeId }`. A track yields the reverse
   edge only if `track.reversable`.
 - Route pathfinding is bearing-aware: a turn over 120° is a "direction flip" (allowed with a
   +50 penalty), crossover edges cost +2, and stepping straight back onto the key just left
@@ -87,15 +87,15 @@ lag one frame. Route, track and settings writes stay on the main store.
 ## 4. Tracks and track groups
 
 - `track = { id, coords, buildType: "constructed" | "blueprint" | "preview", displayType,
-  type: null | "station" | "express-station" | "yard" | "scissors-crossover", reversable,
-  interactable, length (m), startElevation, endElevation, trackType, createdAt,
-  curveType?, curveGeometry?, cantEnabled?, waterIntersectionPercentage?,
-  platformScreenDoors?, yardBerth?, companyId? }`.
+type: null | "station" | "express-station" | "yard" | "scissors-crossover", reversable,
+interactable, length (m), startElevation, endElevation, trackType, createdAt,
+curveType?, curveGeometry?, cantEnabled?, waterIntersectionPercentage?,
+platformScreenDoors?, yardBerth?, companyId? }`.
 - `trackGroup = { id, trackIds, trackLanesType: "single" | "parallel" | "quad",
-  centerLine, type: null | "station" | "scissors-crossover" | "yard", trackType, lanes?,
-  stationLayout?, platformLayout?, platformWidths?, yardRole?, companyId? }`.
+centerLine, type: null | "station" | "scissors-crossover" | "yard", trackType, lanes?,
+stationLayout?, platformLayout?, platformWidths?, yardRole?, companyId? }`.
 - `setTracks({ newTracks, newTrackGroups?, signalsUpdate?, regenRoutesWithTrackIDs = [] |
-  "diff" | "every", regenStations = false, skipHistory = false, prevStationsOverride })`:
+"diff" | "every", regenStations = false, skipHistory = false, prevStationsOverride })`:
   omitted `newTrackGroups` keeps the current groups. It always re-derives stNodes
   (`getStNodes`, reusing ids by coordinate — so platform ids survive regardless of
   `regenStations`), signals, the graph, speeds, intersections, grade crossings, costs and
@@ -132,12 +132,12 @@ route = { id, companyId, bullet, fullName?, color, textColor, bordered?, font?,
   (the renderer also knows `rounded, notch, hexagon, octagon`). Shown name:
   `fullName || bullet + " " + t("entities.train")`.
 - `generateRoute({ customBullet, customFullName, customColor, customShape, trainType,
-  customTextColor, customBordered, customFont, customTextSize, yardId, customCatStyle,
-  companyId })`: `customBullet` is honored **only when `customColor` is given**; otherwise
+customTextColor, customBordered, customFont, customTextSize, yardId, customCatStyle,
+companyId })`: `customBullet` is honored **only when `customColor` is given**; otherwise
   the bullet is a random unused character of A–Z and 1–9 (throws "No available bullets for
   routes" when all 35 are used). Color: random unused `ROUTE_COLORS` entry; shape defaults
   to `"circle"`; `trainType` `"heavy-metro"`; `carsPerTrain = stats.defaultCars ??
-  stats.minCars`; no `trainSchedule`/`timetableSchedule` (so no automatic service);
+stats.minCars`; no `trainSchedule`/`timetableSchedule` (so no automatic service);
   `idealTrainCount: 0`. Ends with `setRoutes([...routes, r], true)` and `onRouteCreated`.
 - `setRoutes(routes, regen = true)`: always runs `updateStationRoutes`, track usage, fare
   groups and `onScheduleChange` (when `trainSchedule`, `timetableSchedule` or
@@ -151,8 +151,8 @@ route = { id, companyId, bullet, fullName?, color, textColor, bordered?, font?,
 - `deleteRoute(id)`: removes the route and its temp children (and the children's trains),
   strips `routeIds`. It does **not** delete the route's own trains (the UI forbids deleting a
   route with trains; the public `api.build.deleteRoute` deletes them first).
-- **Temp routes** (`tempParentId`): *redirect* (`"<bullet> (temp)"`, made at commit when a
-  train can't be re-anchored on the edited route) and *yard deadhead* put-in/pull-out
+- **Temp routes** (`tempParentId`): _redirect_ (`"<bullet> (temp)"`, made at commit when a
+  train can't be re-anchored on the edited route) and _yard deadhead_ put-in/pull-out
   (`yardDeadhead`, `"<bullet> (yard)"`, `parkSlot`; yard-parked trains hang off these). The
   game cleans up by itself: each tick `removeEmptyTempRoutes`, `setRoutes` drops orphaned
   temp routes, and the tick removes trains whose route is missing ("Route not found for
@@ -168,6 +168,7 @@ route = { id, companyId, bullet, fullName?, color, textColor, bordered?, font?,
 
 `applyRouteStNodesChange(routeId, closedStNodes, { clampSchedule?, dryRun?, waypoints? })`
 → `{ success, scheduleClamped?, requiresScheduleClamp? }`:
+
 - `closedStNodes` are platform **objects** (it compares `[0].id` with `[last].id`); fewer
   than 2 → "Route must have at least two stations"; not closed → "Route doesn't loop back
   to the start".
@@ -199,12 +200,12 @@ route = { id, companyId, bullet, fullName?, color, textColor, bordered?, font?,
 - `await batchPreviewRouteUpdates()`: de-duplicates the queue (one entry per stNode).
   Manual ordering strips the closing duplicate, appends the new stNodes, closes the loop
   again; automatic ordering calls `window.electronAPI.findRoutePathOrder({ stNodes,
-  trackGraph, stations, tracks })` (main process). It checks station `maxCars` against the
+trackGraph, stations, tracks })` (main process). It checks station `maxCars` against the
   route's `carsPerTrain`, rebuilds via `updateRoute` and sets the new preview. **It never
   throws**: failures show a 9 s red "Can't change route" toast and leave the preview as it
   was.
 - `confirmRouteChange(opts?)` → `applyRouteStNodesChange(preview.id, preview.stNodes,
-  { ...opts, waypoints })`; closes the preview only on success. Without `clampSchedule` an
+{ ...opts, waypoints })`; closes the preview only on success. Without `clampSchedule` an
   over-limit line fails silently (see above).
 - `discardPreviewRoute()` closes the preview and clears both queues.
 - The game's own agent tool `set_route_stops` sets a whole stop list this way: manual
@@ -255,7 +256,7 @@ Confirm commits with `clampSchedule: true`; Discard calls `discardPreviewRoute`.
   pathfinder a turnaround, but trains take it as a hairpin: two ~90° turns a few meters
   apart, visibly snapping between platforms. The mod no longer builds it (spec D30).
 - `api.build.placeBlueprintTracks` forces `type: null, reversable: false, interactable:
-  true, buildType: "blueprint"`, and `buildBlueprints` builds **every** pending blueprint
+true, buildType: "blueprint"`, and `buildBlueprints` builds **every** pending blueprint
   of the player and charges for it — not usable for a reversable diagonal.
 - On load `countPhantomBlueprintCrossovers` warns at ≥ 10 blueprint crossovers sitting on
   constructed track (an old 1.4.x bug); constructed diagonals don't count.
@@ -269,7 +270,7 @@ Confirm commits with `clampSchedule: true`; Discard calls `discardPreviewRoute`.
   Nothing in the game enforces `high ≥ medium ≥ low ≥ veryLow`; only
   `getTrainOperatingSchedule` assumes nesting (a train index ≥ `highDemand` logs a warning).
 - **`timetableSchedule`** = `{ mode: "frequency" | "timetable", periods: [{ id, name,
-  startHour, endHour, headwaySeconds }] }`; default periods `early-morning` 5–6, `am-peak`
+startHour, endHour, headwaySeconds }] }`; default periods `early-morning` 5–6, `am-peak`
   6–9, `midday` 9–16, `pm-peak` 16–19, `early-night` 19–23, `night` 23–5. In timetable mode
   the count is `ceil(cycle / headway)` of the active period and `trainSchedule` is ignored.
   The UI toggle is behind the experimental flag `TIMETABLE_SCHEDULING` (off by default).
@@ -351,7 +352,7 @@ Confirm commits with `clampSchedule: true`; Discard calls `discardPreviewRoute`.
 
 - **Loader**: at app boot (`requestIdleCallback`), each enabled mod's script runs once via
   `new Function("__modName", "(function(){ 'use strict'; try { <script> } catch (e) { … }
-  })()")` at global scope. Before each run the loader removes that mod's UI and sets the mod
+})()")` at global scope. Before each run the loader removes that mod's UI and sets the mod
   context. `version` is `"1.0.0"`. The top-level object and its namespaces are frozen
   (`utils` is not). `utils.React` is the host React.
 - **Mod context**: the current mod id is set only during the script's synchronous run and
@@ -379,12 +380,12 @@ Confirm commits with `clampSchedule: true`; Discard calls `discardPreviewRoute`.
   `#mod-overlay-root` (`fixed inset-0 z-50 pointer-events-none`); the window itself is
   `fixed z-50 pointer-events-auto` on its own rectangle, so the map stays interactive. It
   renders `React.createElement(render, { width, height: height − 50 })` in a `flex-1
-  overflow-hidden p-2` box (the mod scrolls its own content). Geometry is saved to
+overflow-hidden p-2` box (the mod scrolls its own content). Geometry is saved to
   `localStorage["floating-panel-<id>"]` as `{ x, y, width, height }`, only while the panel is
   open, and is not clamped on read (default position x = `max(50, innerWidth − w − 80)`,
   y = 60; dragging clamps x to `[0, innerWidth − 100]`, y to `[0, innerHeight − 50]`).
 - `ui.showNotification(message, type = "info", title?)` → toast titled `title || "Mod
-  Notification"`; queued until a game screen mounts.
+Notification"`; queued until a game screen mounts.
 - `gameState.getRoutes({ includeTempRoutes })` includes temp routes unless
   `includeTempRoutes === false`, and returns the live array. `utils.getMap()` returns the
   map set at `onMapReady` (null after removal). `utils.getCityCode()`, `utils.getConstants()`
@@ -444,22 +445,22 @@ on in the player's settings but `autoCrossovers: false` on every drawn piece:
 
 ## What changed since 1.6 (invalidates older notes)
 
-| Area | Before (1.4–1.6 notes) | 1.8.0 |
-|---|---|---|
-| Platforms | exactly two per station | 1…N; pocket stations; `express-station` type; yard berths |
-| Coord key | "two formats by version" | one rule; prefix by hemisphere; rounded to `COORD_PRECISION` |
-| Route build | preview, one node at a time, `batchPreviewRouteUpdates` throws "No valid path…" | `applyRouteStNodesChange` direct commit; batch never throws (toast); TPH clamp; manual ordering accepts a whole list |
-| `confirmRouteChange` | no return; licence gate | returns `{ success, … }`; can fail silently without `clampSchedule`; licence gate kept |
-| Pause | not tracked | preview pauses; editor flow leaves the game paused |
-| `deleteRoute` | removes route and its trains | removes route and temp children; not its own trains |
-| `setRoutes` 2nd arg | full regen vs cheap write | only geojson; station links always rebuilt; orphan temp routes dropped |
-| `updateRouteProperty` | assumed to re-time | raw write |
-| Temp routes | preview leftovers, safe to strip | redirects and yard deadheads; game cleans them; stripping deletes trains |
-| Trains | mod spawns | game auto-spawns to the schedule; yards gate it; spawn index = leg index |
-| Schedules | `trainSchedule` only | plus `timetableSchedule` (flagged); TPH limit |
-| heavy-metro | carsPerCarSet 5 | carsPerCarSet 1, defaultCars 5, tphLimit 42 |
-| Save load | unowned tracks deleted, routes over them dropped | used tracks kept; routes disrupted, not dropped |
-| `loadSave` wrapper | intercepts every load | captured reference; may be missed |
-| UI registration | wiped on city load; unregister first | upsert; wiped on game end; re-register closes an open panel |
-| Floating panel | render gets `{ width, height }` | height − 50, `overflow-hidden` box, portaled overlay root |
-| Persistence | localStorage only | `api.storage` (per mod) + `getGameSessionId()` for per-save scoping |
+| Area                  | Before (1.4–1.6 notes)                                                          | 1.8.0                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Platforms             | exactly two per station                                                         | 1…N; pocket stations; `express-station` type; yard berths                                                            |
+| Coord key             | "two formats by version"                                                        | one rule; prefix by hemisphere; rounded to `COORD_PRECISION`                                                         |
+| Route build           | preview, one node at a time, `batchPreviewRouteUpdates` throws "No valid path…" | `applyRouteStNodesChange` direct commit; batch never throws (toast); TPH clamp; manual ordering accepts a whole list |
+| `confirmRouteChange`  | no return; licence gate                                                         | returns `{ success, … }`; can fail silently without `clampSchedule`; licence gate kept                               |
+| Pause                 | not tracked                                                                     | preview pauses; editor flow leaves the game paused                                                                   |
+| `deleteRoute`         | removes route and its trains                                                    | removes route and temp children; not its own trains                                                                  |
+| `setRoutes` 2nd arg   | full regen vs cheap write                                                       | only geojson; station links always rebuilt; orphan temp routes dropped                                               |
+| `updateRouteProperty` | assumed to re-time                                                              | raw write                                                                                                            |
+| Temp routes           | preview leftovers, safe to strip                                                | redirects and yard deadheads; game cleans them; stripping deletes trains                                             |
+| Trains                | mod spawns                                                                      | game auto-spawns to the schedule; yards gate it; spawn index = leg index                                             |
+| Schedules             | `trainSchedule` only                                                            | plus `timetableSchedule` (flagged); TPH limit                                                                        |
+| heavy-metro           | carsPerCarSet 5                                                                 | carsPerCarSet 1, defaultCars 5, tphLimit 42                                                                          |
+| Save load             | unowned tracks deleted, routes over them dropped                                | used tracks kept; routes disrupted, not dropped                                                                      |
+| `loadSave` wrapper    | intercepts every load                                                           | captured reference; may be missed                                                                                    |
+| UI registration       | wiped on city load; unregister first                                            | upsert; wiped on game end; re-register closes an open panel                                                          |
+| Floating panel        | render gets `{ width, height }`                                                 | height − 50, `overflow-hidden` box, portaled overlay root                                                            |
+| Persistence           | localStorage only                                                               | `api.storage` (per mod) + `getGameSessionId()` for per-save scoping                                                  |

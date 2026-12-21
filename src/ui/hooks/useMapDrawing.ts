@@ -1,23 +1,23 @@
-import type { MapDrawing } from '@/application/AutoLines'
-import type { PreviewOverlay } from '@/ui/MapOverlay'
+import type { MapDrawing } from '@/application/AutoLines';
+import type { PreviewOverlay } from '@/ui/MapOverlay';
 
-import { React } from '@/ui/react'
+import { React } from '@/ui/react';
 
 export function useMapDrawing(overlay: PreviewOverlay, drawing: MapDrawing | null): void {
   React.useEffect(() => {
     if (drawing === null || !isDrawable(drawing)) {
-      overlay.clear()
+      overlay.clear();
 
-      return
+      return;
     }
-    overlay.show(drawing)
+    overlay.show(drawing);
 
     return () => {
-      overlay.clear()
-    }
-  }, [overlay, drawing])
+      overlay.clear();
+    };
+  }, [overlay, drawing]);
 }
 
 function isDrawable(drawing: MapDrawing): boolean {
-  return drawing.lines.some((line) => line.length >= 2)
+  return drawing.lines.some((line) => line.length >= 2);
 }

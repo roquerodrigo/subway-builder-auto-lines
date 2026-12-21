@@ -1,6 +1,7 @@
-import type { ExpectedFork, Scenario } from './ScenarioCatalog'
+import type { ExpectedFork, Scenario } from './ScenarioCatalog';
 
-const route = (stationIds: readonly string[]): string => stationIds.map((id) => id.toUpperCase()).join(' → ')
+const route = (stationIds: readonly string[]): string =>
+  stationIds.map((id) => id.toUpperCase()).join(' → ');
 
 export function scenarioIndex(scenarios: readonly Scenario[]): string {
   const sections = scenarios.map((scenario) =>
@@ -14,7 +15,8 @@ export function scenarioIndex(scenarios: readonly Scenario[]): string {
       `![${scenario.title}](${scenario.id}.svg)`,
       '',
       ...expectationLines(scenario),
-    ].join('\n'))
+    ].join('\n'),
+  );
 
   return [
     '# Planning scenarios',
@@ -29,28 +31,30 @@ export function scenarioIndex(scenarios: readonly Scenario[]): string {
     'orange ring = station the line passed without stopping · square = pocket station.',
     '',
     ...sections.flatMap((section) => [section, '']),
-  ].join('\n')
+  ].join('\n');
 }
 
 function choiceText(choices: Readonly<Record<string, string>> | undefined): string {
-  const entries = Object.entries(choices ?? {})
+  const entries = Object.entries(choices ?? {});
 
   return entries.length === 0
     ? 'none'
-    : entries.map(([fork, choice]) => `${choice.toUpperCase()} at ${fork.toUpperCase()}`).join(', ')
+    : entries
+        .map(([fork, choice]) => `${choice.toUpperCase()} at ${fork.toUpperCase()}`)
+        .join(', ');
 }
 
 function endpointsText(endpoints: readonly string[], fillsIn: boolean): string {
   if (endpoints.length > 0) {
-    return endpoints.join('; ')
+    return endpoints.join('; ');
   }
 
-  return fillsIn ? 'none' : 'none — the line is not offered'
+  return fillsIn ? 'none' : 'none — the line is not offered';
 }
 
 function expectationLines(scenario: Scenario): string[] {
   if (scenario.kind === 'new-line') {
-    const { expected } = scenario
+    const { expected } = scenario;
 
     return [
       `- **Groups offered:** ${expected.groupLabels.join(', ')}`,
@@ -59,27 +63,32 @@ function expectationLines(scenario: Scenario): string[] {
       `- **Choices:** ${choiceText(expected.choices)}`,
       `- **Line:** ${route(expected.path)}`,
       `- **Stops laid:** ${route(expected.sequence)}`,
-    ]
+    ];
   }
-  const { expected } = scenario
+  const { expected } = scenario;
   const endpoints = expected.endpoints.map((endpoint) => {
-    const automatic = endpoint.automatic.length === 0 ? 'no automatic stations' : `adds ${route(endpoint.automatic)}`
-    const fork = endpoint.fork === null ? '' : `, then ${forkText(endpoint.fork)}`
+    const automatic =
+      endpoint.automatic.length === 0
+        ? 'no automatic stations'
+        : `adds ${route(endpoint.automatic)}`;
+    const fork = endpoint.fork === null ? '' : `, then ${forkText(endpoint.fork)}`;
 
-    return `${endpoint.station.toUpperCase()} ${automatic}${fork}`
-  })
+    return `${endpoint.station.toUpperCase()} ${automatic}${fork}`;
+  });
 
   return [
     `- **Existing line:** ${route(expected.line)}${expected.stops === undefined ? '' : `, stopping only at ${expected.stops.map((id) => id.toUpperCase()).join(', ')}`}`,
-    ...(expected.skipped === undefined ? [] : [`- **Passed without stopping:** ${route(expected.skipped)}`]),
+    ...(expected.skipped === undefined
+      ? []
+      : [`- **Passed without stopping:** ${route(expected.skipped)}`]),
     `- **Endpoints:** ${endpointsText(endpoints, expected.skipped !== undefined)}`,
     `- **Choices:** ${choiceText(expected.choices)}`,
     `- **Stops laid:** ${expected.sequence === null ? 'unchanged' : route(expected.sequence)}`,
-  ]
+  ];
 }
 
 function forkText(fork: ExpectedFork): string {
-  const options = fork.options.map((option) => route(option)).join(' · ')
+  const options = fork.options.map((option) => route(option)).join(' · ');
 
-  return `fork at ${fork.at.toUpperCase()}${fork.end === undefined ? '' : ` (${fork.end})`}: ${options}`
+  return `fork at ${fork.at.toUpperCase()}${fork.end === undefined ? '' : ` (${fork.end})`}: ${options}`;
 }

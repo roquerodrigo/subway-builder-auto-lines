@@ -1,50 +1,59 @@
-import type { TrackNetwork } from '@/network/TrackNetwork'
-import type { NewLineBranch, NewLineCorridor, NewLineFork } from '@/newline/NewLinePlan'
+import type { TrackNetwork } from '@/network/TrackNetwork';
+import type { NewLineBranch, NewLineCorridor, NewLineFork } from '@/newline/NewLinePlan';
 
-import { leafPaths } from '@/network/BranchExplorer'
-import { longestCorridor } from '@/network/Corridor'
+import { leafPaths } from '@/network/BranchExplorer';
+import { longestCorridor } from '@/network/Corridor';
 
-type CorridorEnd = NewLineFork['end']
+type CorridorEnd = NewLineFork['end'];
 
-type NeighborLookup = (stationId: string) => readonly string[]
+type NeighborLookup = (stationId: string) => readonly string[];
 
-const CORRIDOR_ENDS: readonly CorridorEnd[] = ['start', 'end']
+const CORRIDOR_ENDS: readonly CorridorEnd[] = ['start', 'end'];
 
-export function attachBranch(path: readonly string[], end: CorridorEnd, branch: readonly string[]): string[] {
-  return end === 'start' ? [...[...branch].reverse(), ...path] : [...path, ...branch]
+export function attachBranch(
+  path: readonly string[],
+  end: CorridorEnd,
+  branch: readonly string[],
+): string[] {
+  return end === 'start' ? [...[...branch].reverse(), ...path] : [...path, ...branch];
 }
 
-export function planCorridor(network: TrackNetwork, stationIds: readonly string[]): NewLineCorridor {
-  const neighborsOf = directNeighborLookup(network, new Set(stationIds))
-  const adjacency = new Map(stationIds.map((stationId) => [stationId, new Set(neighborsOf(stationId))]))
-  let path = longestCorridor(stationIds, adjacency)
-  const forks: NewLineFork[] = []
+export function planCorridor(
+  network: TrackNetwork,
+  stationIds: readonly string[],
+): NewLineCorridor {
+  const neighborsOf = directNeighborLookup(network, new Set(stationIds));
+  const adjacency = new Map(
+    stationIds.map((stationId) => [stationId, new Set(neighborsOf(stationId))]),
+  );
+  let path = longestCorridor(stationIds, adjacency);
+  const forks: NewLineFork[] = [];
   if (path.length < 2) {
     return {
-forks,
-path
-}
+      forks,
+      path,
+    };
   }
   for (const end of CORRIDOR_ENDS) {
-    const options = branchOptions(network, path, end, neighborsOf)
-    const [onlyOption] = options
+    const options = branchOptions(network, path, end, neighborsOf);
+    const [onlyOption] = options;
     if (options.length === 1 && onlyOption !== undefined) {
-      path = attachBranch(path, end, onlyOption.stationIds)
+      path = attachBranch(path, end, onlyOption.stationIds);
     } else if (options.length >= 2) {
-      const junction = junctionOf(path, end)
+      const junction = junctionOf(path, end);
       forks.push({
-atName: network.index.name(junction),
-atStationId: junction,
-end,
-options
-})
+        atName: network.index.name(junction),
+        atStationId: junction,
+        end,
+        options,
+      });
     }
   }
 
   return {
-forks,
-path
-}
+    forks,
+    path,
+  };
 }
 
 function branchOptions(
@@ -53,38 +62,38 @@ function branchOptions(
   end: CorridorEnd,
   neighborsOf: NeighborLookup,
 ): NewLineBranch[] {
-  const junction = junctionOf(path, end)
-  const base = (end === 'start' ? path[1] : path.at(-2)) as string
+  const junction = junctionOf(path, end);
+  const base = (end === 'start' ? path[1] : path.at(-2)) as string;
   // leafPaths gives the junction no parent, so its incoming station is its neighbor on the corridor.
   const folds = (previous: null | string, current: string, next: string): boolean =>
-    network.bendsBack(current, previous ?? base, next)
+    network.bendsBack(current, previous ?? base, next);
 
   return leafPaths(junction, neighborsOf, new Set(path), folds).map((stationIds) => {
-    const leaf = stationIds.at(-1) as string
+    const leaf = stationIds.at(-1) as string;
 
     return {
-key: leaf,
-name: network.index.name(leaf),
-stationIds
-}
-  })
+      key: leaf,
+      name: network.index.name(leaf),
+      stationIds,
+    };
+  });
 }
 
 function directNeighborLookup(network: TrackNetwork, group: ReadonlySet<string>): NeighborLookup {
-  const cache = new Map<string, readonly string[]>()
+  const cache = new Map<string, readonly string[]>();
 
   return (stationId) => {
-    const cached = cache.get(stationId)
+    const cached = cache.get(stationId);
     if (cached !== undefined) {
-      return cached
+      return cached;
     }
-    const found = network.directNeighborsWithin(stationId, group)
-    cache.set(stationId, found)
+    const found = network.directNeighborsWithin(stationId, group);
+    cache.set(stationId, found);
 
-    return found
-  }
+    return found;
+  };
 }
 
 function junctionOf(path: readonly string[], end: CorridorEnd): string {
-  return (end === 'start' ? path[0] : path.at(-1)) as string
+  return (end === 'start' ? path[0] : path.at(-1)) as string;
 }

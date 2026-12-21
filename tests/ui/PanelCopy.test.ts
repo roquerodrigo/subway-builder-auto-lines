@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest';
 
-import { errorStatus } from '@/ui/panel/PanelCopy'
+import { errorStatus } from '@/ui/panel/PanelCopy';
 
 describe('errorStatus', () => {
   it.each([
@@ -10,6 +10,6 @@ describe('errorStatus', () => {
     ['oops', 'Error: oops'],
     [null, 'Error: null'],
   ])('reads %o', (error, status) => {
-    expect(errorStatus(error)).toBe(status)
-  })
-})
+    expect(errorStatus(error)).toBe(status);
+  });
+});

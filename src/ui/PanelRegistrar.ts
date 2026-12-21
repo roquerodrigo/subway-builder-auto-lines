@@ -1,30 +1,34 @@
-import type { FloatingPanelConfig, SubwayBuilderApi, SubwayBuilderHooks } from '@/game/SubwayBuilderApi'
-import type { PanelGeometry } from '@/ui/PanelGeometry'
+import type {
+  FloatingPanelConfig,
+  SubwayBuilderApi,
+  SubwayBuilderHooks,
+} from '@/game/SubwayBuilderApi';
+import type { PanelGeometry } from '@/ui/PanelGeometry';
 
-import { logger } from '@/shared/Logger'
+import { logger } from '@/shared/Logger';
 import {
   DEFAULT_PANEL_HEIGHT,
   DEFAULT_PANEL_WIDTH,
   MIN_PANEL_HEIGHT,
   MIN_PANEL_WIDTH,
   PANEL_ID,
-} from '@/ui/PanelGeometry'
-import { isReactAvailable } from '@/ui/react'
+} from '@/ui/PanelGeometry';
+import { isReactAvailable } from '@/ui/react';
 
 export interface LifecycleListeners {
-  readonly onCityLoad?: (cityCode: string) => void
-  readonly onGameEnd?: () => void
-  readonly onGameInit?: () => void
-  readonly onGameLoaded?: (saveName: string) => void
+  readonly onCityLoad?: (cityCode: string) => void;
+  readonly onGameEnd?: () => void;
+  readonly onGameInit?: () => void;
+  readonly onGameLoaded?: (saveName: string) => void;
 }
 
-type LifecycleHookName = keyof SubwayBuilderHooks
+type LifecycleHookName = keyof SubwayBuilderHooks;
 
-const PANEL_TITLE = 'Auto Lines'
+const PANEL_TITLE = 'Auto Lines';
 
 export class PanelRegistrar {
-  private registeredSinceGameEnd = false
-  private subscribed = false
+  private registeredSinceGameEnd = false;
+  private subscribed = false;
 
   constructor(
     private readonly api: SubwayBuilderApi,
@@ -34,13 +38,13 @@ export class PanelRegistrar {
 
   register(): void {
     if (this.registeredSinceGameEnd) {
-      return
+      return;
     }
-    const ui = this.api.ui
+    const ui = this.api.ui;
     if (typeof ui?.addFloatingPanel !== 'function' || !isReactAvailable()) {
-      logger.error('api.ui.addFloatingPanel / React unavailable — mod disabled.')
+      logger.error('api.ui.addFloatingPanel / React unavailable — mod disabled.');
 
-      return
+      return;
     }
     ui.addFloatingPanel({
       defaultHeight: DEFAULT_PANEL_HEIGHT,
@@ -52,47 +56,55 @@ export class PanelRegistrar {
       render: this.render,
       title: PANEL_TITLE,
       tooltip: PANEL_TITLE,
-    })
-    this.registeredSinceGameEnd = true
+    });
+    this.registeredSinceGameEnd = true;
   }
 
   subscribeToLifecycle(listeners: LifecycleListeners = {}): void {
-    const hooks = this.api.hooks
+    const hooks = this.api.hooks;
     if (this.subscribed || hooks === undefined) {
-      return
+      return;
     }
-    this.subscribed = true
-    this.install(hooks, 'onGameInit', () => hooks.onGameInit?.(() => {
-      this.restorePanel()
-      listeners.onGameInit?.()
-    }))
-    this.install(hooks, 'onGameLoaded', () => hooks.onGameLoaded?.((saveName) => {
-      this.restorePanel()
-      listeners.onGameLoaded?.(saveName)
-    }))
-    this.install(hooks, 'onCityLoad', () => hooks.onCityLoad?.((cityCode) => {
-      this.restorePanel()
-      listeners.onCityLoad?.(cityCode)
-    }))
-    this.install(hooks, 'onGameEnd', () => hooks.onGameEnd?.(() => {
-      this.registeredSinceGameEnd = false
-      listeners.onGameEnd?.()
-    }))
+    this.subscribed = true;
+    this.install(hooks, 'onGameInit', () =>
+      hooks.onGameInit?.(() => {
+        this.restorePanel();
+        listeners.onGameInit?.();
+      }),
+    );
+    this.install(hooks, 'onGameLoaded', () =>
+      hooks.onGameLoaded?.((saveName) => {
+        this.restorePanel();
+        listeners.onGameLoaded?.(saveName);
+      }),
+    );
+    this.install(hooks, 'onCityLoad', () =>
+      hooks.onCityLoad?.((cityCode) => {
+        this.restorePanel();
+        listeners.onCityLoad?.(cityCode);
+      }),
+    );
+    this.install(hooks, 'onGameEnd', () =>
+      hooks.onGameEnd?.(() => {
+        this.registeredSinceGameEnd = false;
+        listeners.onGameEnd?.();
+      }),
+    );
   }
 
   private install(hooks: SubwayBuilderHooks, name: LifecycleHookName, subscribe: () => void): void {
     if (typeof hooks[name] !== 'function') {
-      return
+      return;
     }
     try {
-      subscribe()
+      subscribe();
     } catch (error) {
-      logger.warn(`could not install the ${name} hook:`, error)
+      logger.warn(`could not install the ${name} hook:`, error);
     }
   }
 
   private restorePanel(): void {
-    this.geometry.clampStoredWhenClosed()
-    this.register()
+    this.geometry.clampStoredWhenClosed();
+    this.register();
   }
 }

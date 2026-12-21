@@ -1,69 +1,75 @@
-import type { LinkSpec, StationSpec } from '../support/network'
+import type { LinkSpec, StationSpec } from '../support/network';
 
-import { point } from '../support/network'
+import { point } from '../support/network';
 
 export interface ExpectedEndpoint {
-  readonly automatic: readonly string[]
-  readonly fork: ExpectedFork | null
-  readonly station: string
+  readonly automatic: readonly string[];
+  readonly fork: ExpectedFork | null;
+  readonly station: string;
 }
 
 export interface ExpectedFork {
-  readonly at: string
-  readonly end?: 'end' | 'start'
-  readonly options: readonly (readonly string[])[]
+  readonly at: string;
+  readonly end?: 'end' | 'start';
+  readonly options: readonly (readonly string[])[];
 }
 
 export interface ExtendExpectation {
-  readonly choices?: Readonly<Record<string, string>>
-  readonly endpoints: readonly ExpectedEndpoint[]
-  readonly line: readonly string[]
-  readonly sequence: null | readonly string[]
-  readonly skipped?: readonly string[]
-  readonly stops?: readonly string[]
+  readonly choices?: Readonly<Record<string, string>>;
+  readonly endpoints: readonly ExpectedEndpoint[];
+  readonly line: readonly string[];
+  readonly sequence: null | readonly string[];
+  readonly skipped?: readonly string[];
+  readonly stops?: readonly string[];
 }
 
 export interface ExtendScenario extends ScenarioBase {
-  readonly expected: ExtendExpectation
-  readonly kind: 'extend'
+  readonly expected: ExtendExpectation;
+  readonly kind: 'extend';
 }
 
 export interface NewLineExpectation {
-  readonly base: readonly string[]
-  readonly choices?: Readonly<Record<string, string>>
-  readonly forks: readonly ExpectedFork[]
-  readonly groupLabels: readonly string[]
-  readonly path: readonly string[]
-  readonly sequence: readonly string[]
+  readonly base: readonly string[];
+  readonly choices?: Readonly<Record<string, string>>;
+  readonly forks: readonly ExpectedFork[];
+  readonly groupLabels: readonly string[];
+  readonly path: readonly string[];
+  readonly sequence: readonly string[];
 }
 
 export interface NewLineScenario extends ScenarioBase {
-  readonly expected: NewLineExpectation
-  readonly kind: 'new-line'
+  readonly expected: NewLineExpectation;
+  readonly kind: 'new-line';
 }
 
-export type Scenario = ExtendScenario | NewLineScenario
+export type Scenario = ExtendScenario | NewLineScenario;
 
 interface ScenarioBase {
-  readonly description: string
-  readonly id: string
-  readonly links: readonly LinkSpec[]
-  readonly stations: readonly StationSpec[]
-  readonly title: string
+  readonly description: string;
+  readonly id: string;
+  readonly links: readonly LinkSpec[];
+  readonly stations: readonly StationSpec[];
+  readonly title: string;
 }
 
-const station = (id: string, east: number, north: number, extra: Partial<StationSpec> = {}): StationSpec => ({
+const station = (
+  id: string,
+  east: number,
+  north: number,
+  extra: Partial<StationSpec> = {},
+): StationSpec => ({
   at: point(east, north),
   id,
   ...extra,
-})
+});
 const link = (from: string, to: string, extra: Omit<LinkSpec, 'between'> = {}): LinkSpec => ({
   between: [from, to],
   ...extra,
-})
-const chain = (...ids: string[]): LinkSpec[] => ids.slice(1).map((id, index) => link(ids[index] as string, id))
-const served = { routeIds: ['route-1'] }
-const otherLine = { routeIds: ['other-line'] }
+});
+const chain = (...ids: string[]): LinkSpec[] =>
+  ids.slice(1).map((id, index) => link(ids[index] as string, id));
+const served = { routeIds: ['route-1'] };
+const otherLine = { routeIds: ['other-line'] };
 
 const hexagon = (): StationSpec[] => [
   station('a', 2, 0),
@@ -72,11 +78,12 @@ const hexagon = (): StationSpec[] => [
   station('d', -2, 0),
   station('e', -1, -1.7),
   station('f', 1, -1.7),
-]
+];
 
 export const NEW_LINE_SCENARIOS: readonly NewLineScenario[] = [
   {
-    description: 'Four stations in a row: the whole group becomes one line, a single platform at each terminus.',
+    description:
+      'Four stations in a row: the whole group becomes one line, a single platform at each terminus.',
     expected: {
       base: ['a', 'b', 'c', 'd'],
       forks: [],
@@ -96,11 +103,13 @@ export const NEW_LINE_SCENARIOS: readonly NewLineScenario[] = [
     expected: {
       base: ['a', 'b', 'c'],
       choices: { c: 'e' },
-      forks: [{
-at: 'c',
-end: 'end',
-options: [['d'], ['e']]
-}],
+      forks: [
+        {
+          at: 'c',
+          end: 'end',
+          options: [['d'], ['e']],
+        },
+      ],
       groupLabels: ['A ↔ C'],
       path: ['a', 'b', 'c', 'e'],
       sequence: ['a', 'b', 'c', 'e', 'c', 'b', 'a'],
@@ -108,28 +117,35 @@ options: [['d'], ['e']]
     id: 'new-line-y',
     kind: 'new-line',
     links: [...chain('a', 'b', 'c'), link('c', 'd'), link('c', 'e')],
-    stations: [station('a', 0, 0), station('b', 1, 0), station('c', 2, 0), station('d', 3, 1), station('e', 3, -1)],
+    stations: [
+      station('a', 0, 0),
+      station('b', 1, 0),
+      station('c', 2, 0),
+      station('d', 3, 1),
+      station('e', 3, -1),
+    ],
     title: 'Y: one fork at the end',
   },
   {
-    description: 'A corridor with a fork at both ends (H). Each end is resolved on its own; the start branch is reversed.',
+    description:
+      'A corridor with a fork at both ends (H). Each end is resolved on its own; the start branch is reversed.',
     expected: {
       base: ['b', 'x', 'y', 'c'],
       choices: {
-b: 'f',
-c: 'd'
-},
+        b: 'f',
+        c: 'd',
+      },
       forks: [
         {
-at: 'b',
-end: 'start',
-options: [['f'], ['g']]
-},
+          at: 'b',
+          end: 'start',
+          options: [['f'], ['g']],
+        },
         {
-at: 'c',
-end: 'end',
-options: [['d'], ['e']]
-},
+          at: 'c',
+          end: 'end',
+          options: [['d'], ['e']],
+        },
       ],
       groupLabels: ['B ↔ C'],
       path: ['f', 'b', 'x', 'y', 'c', 'd'],
@@ -137,7 +153,13 @@ options: [['d'], ['e']]
     },
     id: 'new-line-forks-at-both-ends',
     kind: 'new-line',
-    links: [...chain('b', 'x', 'y', 'c'), link('b', 'f'), link('b', 'g'), link('c', 'd'), link('c', 'e')],
+    links: [
+      ...chain('b', 'x', 'y', 'c'),
+      link('b', 'f'),
+      link('b', 'g'),
+      link('c', 'd'),
+      link('c', 'e'),
+    ],
     stations: [
       station('b', 1, 0),
       station('x', 2, 0),
@@ -155,11 +177,13 @@ options: [['d'], ['e']]
     expected: {
       base: ['a', 'b', 'c'],
       choices: { c: 'f' },
-      forks: [{
-at: 'c',
-end: 'end',
-options: [['d'], ['e'], ['f']]
-}],
+      forks: [
+        {
+          at: 'c',
+          end: 'end',
+          options: [['d'], ['e'], ['f']],
+        },
+      ],
       groupLabels: ['A ↔ C'],
       path: ['a', 'b', 'c', 'f'],
       sequence: ['a', 'b', 'c', 'f', 'c', 'b', 'a'],
@@ -183,18 +207,26 @@ options: [['d'], ['e'], ['f']]
     expected: {
       base: ['a', 'b', 'c'],
       choices: { c: 'h' },
-      forks: [{
-at: 'c',
-end: 'end',
-options: [['e'], ['d', 'g'], ['d', 'h']]
-}],
+      forks: [
+        {
+          at: 'c',
+          end: 'end',
+          options: [['e'], ['d', 'g'], ['d', 'h']],
+        },
+      ],
       groupLabels: ['A ↔ C'],
       path: ['a', 'b', 'c', 'd', 'h'],
       sequence: ['a', 'b', 'c', 'd', 'h', 'd', 'c', 'b', 'a'],
     },
     id: 'new-line-nested-branches',
     kind: 'new-line',
-    links: [...chain('a', 'b', 'c'), link('c', 'd'), link('c', 'e'), link('d', 'g'), link('d', 'h')],
+    links: [
+      ...chain('a', 'b', 'c'),
+      link('c', 'd'),
+      link('c', 'e'),
+      link('d', 'g'),
+      link('d', 'h'),
+    ],
     stations: [
       station('a', 0, 0),
       station('b', 1, 0),
@@ -250,18 +282,26 @@ options: [['e'], ['d', 'g'], ['d', 'h']]
       'A branch that leaves the junction on the same side the corridor arrives from would make the line double back: it is dropped, and the remaining single branch is folded in.',
     expected: {
       base: ['f', 'b', 'x', 'y', 'c'],
-      forks: [{
-at: 'c',
-end: 'end',
-options: [['d'], ['e']]
-}],
+      forks: [
+        {
+          at: 'c',
+          end: 'end',
+          options: [['d'], ['e']],
+        },
+      ],
       groupLabels: ['F ↔ C'],
       path: ['f', 'b', 'x', 'y', 'c'],
       sequence: ['f', 'b', 'x', 'y', 'c', 'y', 'x', 'b', 'f'],
     },
     id: 'new-line-fold-back',
     kind: 'new-line',
-    links: [...chain('b', 'x', 'y', 'c'), link('b', 'f'), link('b', 'h'), link('c', 'd'), link('c', 'e')],
+    links: [
+      ...chain('b', 'x', 'y', 'c'),
+      link('b', 'f'),
+      link('b', 'h'),
+      link('c', 'd'),
+      link('c', 'e'),
+    ],
     stations: [
       station('b', 1, 0),
       station('x', 2, 0),
@@ -275,7 +315,8 @@ options: [['d'], ['e']]
     title: 'Branch that folds back',
   },
   {
-    description: 'A chord whose rails bow far from the straight line between its stations is a detour and is ignored.',
+    description:
+      'A chord whose rails bow far from the straight line between its stations is a detour and is ignored.',
     expected: {
       base: ['a', 'b', 'c'],
       forks: [],
@@ -301,11 +342,18 @@ options: [['d'], ['e']]
     id: 'new-line-two-groups',
     kind: 'new-line',
     links: [...chain('a', 'b', 'c'), link('x', 'y')],
-    stations: [station('x', 0, 2), station('y', 1, 2), station('a', 0, 0), station('b', 1, 0), station('c', 2, 0)],
+    stations: [
+      station('x', 0, 2),
+      station('y', 1, 2),
+      station('a', 0, 0),
+      station('b', 1, 0),
+      station('c', 2, 0),
+    ],
     title: 'Two separate groups',
   },
   {
-    description: 'A pocket (turnaround) station takes no line: it splits the stations around it into two groups.',
+    description:
+      'A pocket (turnaround) station takes no line: it splits the stations around it into two groups.',
     expected: {
       base: ['a', 'b'],
       forks: [],
@@ -326,7 +374,8 @@ options: [['d'], ['e']]
     title: 'Pocket station',
   },
   {
-    description: 'A middle station with a single platform is called at that platform in both directions.',
+    description:
+      'A middle station with a single platform is called at that platform in both directions.',
     expected: {
       base: ['a', 'b', 'c'],
       forks: [],
@@ -340,7 +389,7 @@ options: [['d'], ['e']]
     stations: [station('a', 0, 0), station('b', 1, 0, { platforms: 1 }), station('c', 2, 0)],
     title: 'Single-platform station',
   },
-]
+];
 
 export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
   {
@@ -348,15 +397,15 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     expected: {
       endpoints: [
         {
-automatic: ['a'],
-fork: null,
-station: 'b'
-},
+          automatic: ['a'],
+          fork: null,
+          station: 'b',
+        },
         {
-automatic: ['d'],
-fork: null,
-station: 'c'
-},
+          automatic: ['d'],
+          fork: null,
+          station: 'c',
+        },
       ],
       line: ['b', 'c'],
       sequence: ['b', 'a', 'b', 'c', 'd', 'c', 'b'],
@@ -364,21 +413,28 @@ station: 'c'
     id: 'extend-both-ends',
     kind: 'extend',
     links: chain('a', 'b', 'c', 'd'),
-    stations: [station('a', 0, 0), station('b', 1, 0, served), station('c', 2, 0, served), station('d', 3, 0)],
+    stations: [
+      station('a', 0, 0),
+      station('b', 1, 0, served),
+      station('c', 2, 0, served),
+      station('d', 3, 0),
+    ],
     title: 'Both ends grow',
   },
   {
     description: 'The line ends where the tracks split in two (Y): the player picks the branch.',
     expected: {
       choices: { c: 'e' },
-      endpoints: [{
-automatic: [],
-fork: {
-at: 'c',
-options: [['d'], ['e']]
-},
-station: 'c'
-}],
+      endpoints: [
+        {
+          automatic: [],
+          fork: {
+            at: 'c',
+            options: [['d'], ['e']],
+          },
+          station: 'c',
+        },
+      ],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'b', 'c', 'e', 'c', 'b', 'a'],
     },
@@ -395,43 +451,60 @@ station: 'c'
     title: 'Y at the terminus',
   },
   {
-    description: 'The automatic stations up to a fork are added even when the player does not extend past the fork.',
+    description:
+      'The automatic stations up to a fork are added even when the player does not extend past the fork.',
     expected: {
-      endpoints: [{
-automatic: ['c'],
-fork: {
-at: 'c',
-options: [['d'], ['e']]
-},
-station: 'b'
-}],
+      endpoints: [
+        {
+          automatic: ['c'],
+          fork: {
+            at: 'c',
+            options: [['d'], ['e']],
+          },
+          station: 'b',
+        },
+      ],
       line: ['a', 'b'],
       sequence: ['a', 'b', 'c', 'b', 'a'],
     },
     id: 'extend-up-to-a-fork',
     kind: 'extend',
     links: [...chain('a', 'b', 'c'), link('c', 'd'), link('c', 'e')],
-    stations: [station('a', 0, 0, served), station('b', 1, 0, served), station('c', 2, 0), station('d', 3, 1), station('e', 3, -1)],
+    stations: [
+      station('a', 0, 0, served),
+      station('b', 1, 0, served),
+      station('c', 2, 0),
+      station('d', 3, 1),
+      station('e', 3, -1),
+    ],
     title: 'Up to a fork, no branch chosen',
   },
   {
     description: 'Three branches past the terminus, one of them through an intermediate station.',
     expected: {
       choices: { c: 'g' },
-      endpoints: [{
-automatic: [],
-fork: {
-at: 'c',
-options: [['e'], ['f'], ['d', 'g']]
-},
-station: 'c'
-}],
+      endpoints: [
+        {
+          automatic: [],
+          fork: {
+            at: 'c',
+            options: [['e'], ['f'], ['d', 'g']],
+          },
+          station: 'c',
+        },
+      ],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'b', 'c', 'd', 'g', 'd', 'c', 'b', 'a'],
     },
     id: 'extend-many-branches',
     kind: 'extend',
-    links: [...chain('a', 'b', 'c'), link('c', 'd'), link('c', 'e'), link('c', 'f'), link('d', 'g')],
+    links: [
+      ...chain('a', 'b', 'c'),
+      link('c', 'd'),
+      link('c', 'e'),
+      link('c', 'f'),
+      link('d', 'g'),
+    ],
     stations: [
       station('a', 0, 0, served),
       station('b', 1, 0, served),
@@ -447,25 +520,32 @@ station: 'c'
     description:
       'A line covering half of a ring grows around it from its first terminus until one station before the other terminus: the next hop would fold the line onto itself, so the ring is never closed.',
     expected: {
-      endpoints: [{
-automatic: ['f', 'e'],
-fork: null,
-station: 'a'
-}],
+      endpoints: [
+        {
+          automatic: ['f', 'e'],
+          fork: null,
+          station: 'a',
+        },
+      ],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'f', 'e', 'f', 'a', 'b', 'c', 'b', 'a'],
     },
     id: 'extend-around-a-ring',
     kind: 'extend',
     links: [...chain('a', 'b', 'c', 'd', 'e', 'f'), link('f', 'a')],
-    stations: hexagon().map((spec) => (['a', 'b', 'c'].includes(spec.id) ? {
-...spec,
-...served
-} : spec)),
+    stations: hexagon().map((spec) =>
+      ['a', 'b', 'c'].includes(spec.id)
+        ? {
+            ...spec,
+            ...served,
+          }
+        : spec,
+    ),
     title: 'Around a ring',
   },
   {
-    description: 'The only station past the terminus also touches the line: taking it would zig-zag back, so nothing is offered.',
+    description:
+      'The only station past the terminus also touches the line: taking it would zig-zag back, so nothing is offered.',
     expected: {
       endpoints: [],
       line: ['a', 'b', 'c'],
@@ -474,17 +554,25 @@ station: 'a'
     id: 'extend-into-a-triangle',
     kind: 'extend',
     links: [...chain('a', 'b', 'c'), link('b', 'd'), link('c', 'd')],
-    stations: [station('a', 0, 0, served), station('b', 1, 0, served), station('c', 2, 0, served), station('d', 1.5, 2)],
+    stations: [
+      station('a', 0, 0, served),
+      station('b', 1, 0, served),
+      station('c', 2, 0, served),
+      station('d', 1.5, 2),
+    ],
     title: 'Into a triangle',
   },
   {
-    description: 'Stations already served by another line are absorbed like any other (transfer stations).',
+    description:
+      'Stations already served by another line are absorbed like any other (transfer stations).',
     expected: {
-      endpoints: [{
-automatic: ['c', 'd', 'e'],
-fork: null,
-station: 'b'
-}],
+      endpoints: [
+        {
+          automatic: ['c', 'd', 'e'],
+          fork: null,
+          station: 'b',
+        },
+      ],
       line: ['a', 'b'],
       sequence: ['a', 'b', 'c', 'd', 'e', 'd', 'c', 'b', 'a'],
     },
@@ -501,7 +589,8 @@ station: 'b'
     title: 'Through another line',
   },
   {
-    description: 'A pocket station past the terminus is never a candidate, so the line cannot reach beyond it.',
+    description:
+      'A pocket station past the terminus is never a candidate, so the line cannot reach beyond it.',
     expected: {
       endpoints: [],
       line: ['a', 'b'],
@@ -510,7 +599,12 @@ station: 'b'
     id: 'extend-pocket-station',
     kind: 'extend',
     links: chain('a', 'b', 'p', 'c'),
-    stations: [station('a', 0, 0, served), station('b', 1, 0, served), station('p', 2, 0, { noBoarding: true }), station('c', 3, 0)],
+    stations: [
+      station('a', 0, 0, served),
+      station('b', 1, 0, served),
+      station('p', 2, 0, { noBoarding: true }),
+      station('c', 3, 0),
+    ],
     title: 'Pocket station ahead',
   },
   {
@@ -526,18 +620,25 @@ station: 'b'
     id: 'extend-skipped-stops',
     kind: 'extend',
     links: chain('a', 'b', 'c', 'd'),
-    stations: [station('a', 0, 0, served), station('b', 1, 0), station('c', 2, 0), station('d', 3, 0, served)],
+    stations: [
+      station('a', 0, 0, served),
+      station('b', 1, 0),
+      station('c', 2, 0),
+      station('d', 3, 0, served),
+    ],
     title: 'Stations passed without stopping',
   },
   {
     description:
       'The line passes B without stopping and the corridor goes on past C: B is filled in and the far end grows to D in one go.',
     expected: {
-      endpoints: [{
-automatic: ['d'],
-fork: null,
-station: 'c'
-}],
+      endpoints: [
+        {
+          automatic: ['d'],
+          fork: null,
+          station: 'c',
+        },
+      ],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'b', 'c', 'd', 'c', 'b', 'a'],
       skipped: ['b'],
@@ -546,9 +647,14 @@ station: 'c'
     id: 'extend-skipped-stop-and-end',
     kind: 'extend',
     links: chain('a', 'b', 'c', 'd'),
-    stations: [station('a', 0, 0, served), station('b', 1, 0), station('c', 2, 0, served), station('d', 3, 0)],
+    stations: [
+      station('a', 0, 0, served),
+      station('b', 1, 0),
+      station('c', 2, 0, served),
+      station('d', 3, 0),
+    ],
     title: 'A passed station and a growing end',
   },
-]
+];
 
-export const SCENARIOS: readonly Scenario[] = [...NEW_LINE_SCENARIOS, ...EXTEND_SCENARIOS]
+export const SCENARIOS: readonly Scenario[] = [...NEW_LINE_SCENARIOS, ...EXTEND_SCENARIOS];

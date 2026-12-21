@@ -1,37 +1,40 @@
-import type { HeadwayMinutes, LineService } from '@/service/ServiceSettings'
+import type { HeadwayMinutes, LineService } from '@/service/ServiceSettings';
 
 import {
   MAX_CARS_PER_TRAIN,
   MAX_HEADWAY_MINUTES,
   MIN_CARS_PER_TRAIN,
   MIN_HEADWAY_MINUTES,
-} from '@/service/ServiceSettings'
-import { NumberField } from '@/ui/components/NumberField'
-import { Fragment, h } from '@/ui/react'
+} from '@/service/ServiceSettings';
+import { NumberField } from '@/ui/components/NumberField';
+import { Fragment, h } from '@/ui/react';
 
-const HEADWAY_PERIODS: readonly { readonly label: string, readonly period: keyof HeadwayMinutes }[] = [
+const HEADWAY_PERIODS: readonly {
+  readonly label: string;
+  readonly period: keyof HeadwayMinutes;
+}[] = [
   {
-label: 'Peak',
-period: 'peak'
-},
+    label: 'Peak',
+    period: 'peak',
+  },
   {
-label: 'Midday',
-period: 'midday'
-},
+    label: 'Midday',
+    period: 'midday',
+  },
   {
-label: 'Off-peak',
-period: 'offPeak'
-},
+    label: 'Off-peak',
+    period: 'offPeak',
+  },
   {
-label: 'Night',
-period: 'night'
-},
-]
+    label: 'Night',
+    period: 'night',
+  },
+];
 
 export interface ServiceFieldProps {
-  readonly disabled: boolean
-  readonly onChange: (service: LineService) => void
-  readonly service: LineService
+  readonly disabled: boolean;
+  readonly onChange: (service: LineService) => void;
+  readonly service: LineService;
 }
 
 export function CarsPerTrainField({ disabled, onChange, service }: ServiceFieldProps): JSX.Element {
@@ -43,13 +46,13 @@ export function CarsPerTrainField({ disabled, onChange, service }: ServiceFieldP
       minimum={MIN_CARS_PER_TRAIN}
       onChange={(carsPerTrain) => {
         onChange({
-...service,
-carsPerTrain
-})
+          ...service,
+          carsPerTrain,
+        });
       }}
       value={service.carsPerTrain}
     />
-  )
+  );
 }
 
 export function HeadwayFields({ disabled, onChange, service }: ServiceFieldProps): JSX.Element {
@@ -64,17 +67,17 @@ export function HeadwayFields({ disabled, onChange, service }: ServiceFieldProps
           minimum={MIN_HEADWAY_MINUTES}
           onChange={(minutes) => {
             onChange({
-...service,
-headwayMinutes: {
-...service.headwayMinutes,
-[period]: minutes
-}
-})
+              ...service,
+              headwayMinutes: {
+                ...service.headwayMinutes,
+                [period]: minutes,
+              },
+            });
           }}
           suffix="min"
           value={service.headwayMinutes[period]}
         />
       ))}
     </Fragment>
-  )
+  );
 }

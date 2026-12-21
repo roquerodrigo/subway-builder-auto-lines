@@ -42,6 +42,7 @@ the Railyard assets. Versions stay in step across `package.json` and `src/manife
 release missing either is rejected.
 
 > ### ⚠️ `manifest.json`'s `id` must equal the Railyard mod id (`auto-lines`)
+>
 > Kebab-case, permanent, and also the install folder name. The registry rejects the
 > reverse-DNS ids of the official template. The manifest must carry `dependencies` with a
 > `subway-builder` semver range (the game ignores it; Railyard requires it).
@@ -62,12 +63,14 @@ bundle) and `SB_DEBUG_PORT` (CDP port, default `9222`).
   (docs/inspecting-the-game.md §0a). Test on fresh games, never on a player's save.
 
 > ### ⚠️ Quitting the game pops a blocking "save progress?" dialog — kill it, don't `quit`
+>
 > A graceful quit leaves a hidden dialog and the next launch starts a **second** instance;
 > two instances fight over the CDP port and the autosave. If a live test behaves
 > impossibly, suspect a stray second instance first. Before any manual launch,
 > `pkill -9 -f "Subway Builder.app/Contents/MacOS"` and confirm `pgrep -fl` prints nothing.
 
 > ### ⚠️ The game serves a **pre-built** Tailwind stylesheet
+>
 > Only classes the game's own UI uses exist; fractional and arbitrary utilities silently do
 > nothing. Style geometry inline and probe unknown classes live (game-internals §10).
 
