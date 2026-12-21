@@ -8,7 +8,10 @@ interface Computed<T> {
 export function useRecomputedOn<T>(compute: () => T, triggers: readonly unknown[]): T {
   const computed = React.useRef<Computed<T> | null>(null)
   if (computed.current === null || !sameTriggers(computed.current.triggers, triggers)) {
-    computed.current = { triggers, value: compute() }
+    computed.current = {
+triggers,
+value: compute()
+}
   }
 
   return computed.current.value

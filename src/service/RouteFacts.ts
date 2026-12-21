@@ -6,7 +6,7 @@ export type PeriodCounts = readonly [high: number, medium: number, low: number, 
 
 export function cycleSeconds(route: Route): number {
   const timings = route.stComboTimings ?? []
-  const departure = timings[timings.length - 1]?.departureTime
+  const departure = timings.at(-1)?.departureTime
 
   return typeof departure === 'number' && Number.isFinite(departure) ? departure : 0
 }

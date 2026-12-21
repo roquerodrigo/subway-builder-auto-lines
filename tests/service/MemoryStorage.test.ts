@@ -16,7 +16,12 @@ describe('MemoryStorage', () => {
 
 describe('AdaptiveRouteCommitter', () => {
   it('chooses the committer when committing', async () => {
-    const state = { applyRouteStNodesChange: () => ({ success: false }), money: 0, ownedTrainCount: 0, tracks: [] }
+    const state = {
+applyRouteStNodesChange: () => ({ success: false }),
+money: 0,
+ownedTrainCount: 0,
+tracks: []
+}
     const committer = new AdaptiveRouteCommitter({ state: () => state }, undefined)
     expect(await committer.commit('r', [])).toBe(false)
   })

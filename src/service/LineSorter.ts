@@ -5,7 +5,10 @@ import { isRealLine } from '@/service/RouteFacts'
 import { logger } from '@/shared/Logger'
 
 export class LineSorter implements LineOrdering {
-  private readonly collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+  private readonly collator = new Intl.Collator(undefined, {
+numeric: true,
+sensitivity: 'base'
+})
 
   constructor(
     private readonly store: GameStateSource,

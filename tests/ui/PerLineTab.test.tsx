@@ -11,14 +11,25 @@ import { actionButton, choose, isDisabled, isPresent, openTab, renderPanel, valu
 
 const LINE_ONE = line('1', 'Line 1')
 const RED_LINE = line('2', 'Red Line')
-const OWN_SERVICE: LineService = { carsPerTrain: 8, headwayMinutes: { midday: 10, night: 40, offPeak: 20, peak: 4 } }
+const OWN_SERVICE: LineService = {
+carsPerTrain: 8,
+headwayMinutes: {
+midday: 10,
+night: 40,
+offPeak: 20,
+peak: 4
+}
+}
 const LOADING = 'Loading this save\'s settings…'
 
 function cityWithLines(): FakeAutoLines {
   const autoLines = new FakeAutoLines()
   autoLines.lines = [LINE_ONE, RED_LINE]
   autoLines.settingsState = {
-    settings: { ...DEFAULT_SERVICE_SETTINGS, serviceByRoute: { 2: OWN_SERVICE } },
+    settings: {
+...DEFAULT_SERVICE_SETTINGS,
+serviceByRoute: { 2: OWN_SERVICE }
+},
     status: 'ready',
   }
 
@@ -65,7 +76,15 @@ describe('Per line tab', () => {
 
   it('shows the first line on the save-wide service with what it runs today', () => {
     const autoLines = cityWithLines()
-    autoLines.running = { 1: { carsPerTrain: 6, headwayMinutes: { midday: 14, night: 58, offPeak: 29, peak: 6 } } }
+    autoLines.running = { 1: {
+carsPerTrain: 6,
+headwayMinutes: {
+midday: 14,
+night: 58,
+offPeak: 29,
+peak: 6
+}
+} }
     renderPerLineTab(autoLines)
 
     expect(valueOf('Line')).toBe('1')
@@ -100,7 +119,13 @@ describe('Per line tab', () => {
 
   it('disables the fields and Apply with Auto trains off', () => {
     const autoLines = cityWithLines()
-    autoLines.settingsState = { settings: { ...DEFAULT_SERVICE_SETTINGS, autoTrains: false }, status: 'ready' }
+    autoLines.settingsState = {
+settings: {
+...DEFAULT_SERVICE_SETTINGS,
+autoTrains: false
+},
+status: 'ready'
+}
     renderPerLineTab(autoLines)
 
     expect(field('Cars per train').disabled).toBe(true)
@@ -109,9 +134,15 @@ describe('Per line tab', () => {
   })
 
   it.each([
-    [{ kind: 'applied', yardNote: null }, 'Line 1 rescheduled'],
+    [{
+kind: 'applied',
+yardNote: null
+}, 'Line 1 rescheduled'],
     [
-      { kind: 'applied', yardNote: 'Line 1 has no yard — assign one in the line panel for its trains to run.' },
+      {
+kind: 'applied',
+yardNote: 'Line 1 has no yard — assign one in the line panel for its trains to run.'
+},
       'Line 1 rescheduled. Line 1 has no yard — assign one in the line panel for its trains to run.',
     ],
     [{ kind: 'saved-untimed' }, 'Saved — it applies once the game has timed this line.'],
@@ -121,7 +152,10 @@ describe('Per line tab', () => {
     autoLines.lineServiceOutcome = outcome
     autoLines.applyLineService.mockImplementation((routeId, service) => {
       autoLines.settingsState = {
-        settings: { ...DEFAULT_SERVICE_SETTINGS, serviceByRoute: { [routeId]: service } },
+        settings: {
+...DEFAULT_SERVICE_SETTINGS,
+serviceByRoute: { [routeId]: service }
+},
         status: 'ready',
       }
 
@@ -134,7 +168,12 @@ describe('Per line tab', () => {
     fireEvent.click(actionButton('Apply to Line 1'))
     expect(autoLines.applyLineService).toHaveBeenCalledWith('1', {
       carsPerTrain: 10,
-      headwayMinutes: { midday: 12, night: 60, offPeak: 30, peak: 5 },
+      headwayMinutes: {
+midday: 12,
+night: 60,
+offPeak: 30,
+peak: 5
+},
     })
     screen.getByText(status)
     expect(field('Midday').value).toBe('12')

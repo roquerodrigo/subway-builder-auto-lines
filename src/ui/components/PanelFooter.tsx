@@ -33,7 +33,11 @@ export function PanelFooter({ action, status }: PanelFooterProps): JSX.Element {
         onClick={() => {
           void action.run()
         }}
-        style={{ cursor: action.enabled ? 'pointer' : 'default', padding: '8px 0', width: '100%' }}
+        style={{
+cursor: action.enabled ? 'pointer' : 'default',
+padding: '8px 0',
+width: '100%'
+}}
         type="button"
       >
         {action.label}

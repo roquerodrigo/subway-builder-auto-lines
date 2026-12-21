@@ -28,7 +28,10 @@ interface Toast {
 // A ring has no end, so where it is opened follows the order the game stores track edges
 // in, which differs from the fixtures; both orientations are the same line.
 const LIVE_ALTERNATIVES: Readonly<Partial<Record<string, { labels: string[], sequence: string[] }>>> = {
-  'new-line-ring': { labels: ['A ↔ F'], sequence: ['a', 'b', 'c', 'd', 'e', 'f', 'e', 'd', 'c', 'b', 'a'] },
+  'new-line-ring': {
+labels: ['A ↔ F'],
+sequence: ['a', 'b', 'c', 'd', 'e', 'f', 'e', 'd', 'c', 'b', 'a']
+},
 }
 const ONLY = process.env.LIVE_SCENARIO
 // Layouts the builder cannot reproduce in the game yet. Each stays pinned by the deterministic
@@ -144,7 +147,10 @@ async function keepOnlyStops(
     const kept = route.stNodes.slice(0, -1).filter((platform) => ${stopNames}.includes(nameOf.get(platform.id)))
     return { routeId: route.id, stNodeIds: kept.map((platform) => platform.id) }
   })()`)
-  await control.call('set_route_stops', { routeId, stNodeIds })
+  await control.call('set_route_stops', {
+routeId,
+stNodeIds
+})
 }
 
 function named(builder: LiveNetworkBuilder, ids: readonly string[]): string[] {

@@ -21,7 +21,12 @@ export interface ServiceSettings {
 export const DEFAULT_SERVICE_SETTINGS: ServiceSettings = {
   autoTrains: true,
   carsPerTrain: 10,
-  headwayMinutes: { midday: 15, night: 60, offPeak: 30, peak: 5 },
+  headwayMinutes: {
+midday: 15,
+night: 60,
+offPeak: 30,
+peak: 5
+},
   serviceByRoute: {},
   sortLinesByName: true,
 }

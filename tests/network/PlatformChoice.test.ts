@@ -9,12 +9,29 @@ import { straightLine } from '../extend/fixtures'
 import { buildNetwork, networkOf, point } from '../support/network'
 
 const oneWayIntoX: NetworkSpec = {
-  links: [{ between: ['y', 'x'], oneWay: true }],
+  links: [{
+between: ['y', 'x'],
+oneWay: true
+}],
   stations: [
-    { at: point(0, 0), id: 'x' },
-    { at: point(1, 0), id: 'y' },
-    { at: point(2, 0), id: 'empty', platforms: 0 },
-    { at: point(3, 0), id: 'single', platforms: 1 },
+    {
+at: point(0, 0),
+id: 'x'
+},
+    {
+at: point(1, 0),
+id: 'y'
+},
+    {
+at: point(2, 0),
+id: 'empty',
+platforms: 0
+},
+    {
+at: point(3, 0),
+id: 'single',
+platforms: 1
+},
   ],
 }
 
@@ -26,12 +43,22 @@ describe('startPlatforms', () => {
   it('skips platforms that do not reach the next station', () => {
     const singleSided: NetworkSpec = {
       links: [{ between: ['x', 'y'] }],
-      stations: [{ at: point(0, 0), id: 'x' }, { at: point(1, 0), id: 'y', platforms: 1 }],
+      stations: [{
+at: point(0, 0),
+id: 'x'
+}, {
+at: point(1, 0),
+id: 'y',
+platforms: 1
+}],
     }
     const state = buildNetwork(singleSided)
     const reordered = {
       ...state,
-      stations: state.stations?.map((station) => (station.id === 'x' ? { ...station, stNodeIds: ['x#2', 'x#1'] } : station)),
+      stations: state.stations?.map((station) => (station.id === 'x' ? {
+...station,
+stNodeIds: ['x#2', 'x#1']
+} : station)),
     }
     expect(startPlatforms(networkSnapshot(reordered), 'x', 'y')[0]).toBe('x#1')
   })

@@ -31,8 +31,14 @@ export class GameControl {
 
   async call<Result>(method: string, params: object = {}): Promise<Result> {
     const response = await fetch(`http://127.0.0.1:${this.discovery.port}/rpc`, {
-      body: JSON.stringify({ method, params }),
-      headers: { 'Authorization': `Bearer ${this.discovery.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+method,
+params
+}),
+      headers: {
+'Authorization': `Bearer ${this.discovery.token}`,
+'Content-Type': 'application/json'
+},
       method: 'POST',
     })
     const reply = (await response.json()) as RpcReply<Result>
@@ -65,7 +71,11 @@ export class GameControl {
         socket.send(JSON.stringify({
           id: 1,
           method: 'Runtime.evaluate',
-          params: { awaitPromise: true, expression, returnByValue: true },
+          params: {
+awaitPromise: true,
+expression,
+returnByValue: true
+},
         }))
       },
     )

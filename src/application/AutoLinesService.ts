@@ -68,9 +68,15 @@ export class AutoLinesService implements AutoLines {
   }
 
   createLine(groupKey: string, choices: BranchChoices, color: string): Promise<CreateOutcome> {
-    const corridor = this.shownCorridors.get(groupKey) ?? { forks: [], path: [] }
+    const corridor = this.shownCorridors.get(groupKey) ?? {
+forks: [],
+path: []
+}
 
-    return this.dependencies.creator.create({ corridor, groupKey }, choices, color)
+    return this.dependencies.creator.create({
+corridor,
+groupKey
+}, choices, color)
   }
 
   extendLine(routeId: string, shown: ExtendPlan, choices: ForkChoices): Promise<ExtendOutcome> {
@@ -191,5 +197,9 @@ function byForkStation(plan: ExtendPlan, choices: ForkChoices): ForkChoices {
 }
 
 function summarize(route: Route): LineSummary {
-  return { color: route.color ?? DEFAULT_LINE_COLOR, id: route.id, label: lineLabel(route) }
+  return {
+color: route.color ?? DEFAULT_LINE_COLOR,
+id: route.id,
+label: lineLabel(route)
+}
 }

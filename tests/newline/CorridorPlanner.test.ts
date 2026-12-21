@@ -17,27 +17,62 @@ interface OptionSummary {
 }
 
 const optionsOf = (corridor: ReturnType<typeof planCorridor>, forkIndex: number): OptionSummary[] | undefined =>
-  corridor.forks[forkIndex]?.options.map(({ key, name, stationIds }) => ({ key, name, stations: stationIds }))
+  corridor.forks[forkIndex]?.options.map(({ key, name, stationIds }) => ({
+key,
+name,
+stations: stationIds
+}))
 
 describe('planCorridor (§12.3)', () => {
   it('N1: runs a straight group without forks', () => {
-    expect(corridorOf(N1)).toEqual({ forks: [], path: ['a', 'b', 'c'] })
+    expect(corridorOf(N1)).toEqual({
+forks: [],
+path: ['a', 'b', 'c']
+})
   })
 
   it('N3: records the start fork, then the end fork', () => {
     const corridor = corridorOf(N3)
     expect(corridor.path).toEqual(['b', 'x', 'y', 'c'])
-    expect(corridor.forks.map(({ atName, atStationId, end }) => ({ atName, atStationId, end }))).toEqual([
-      { atName: 'B', atStationId: 'b', end: 'start' },
-      { atName: 'C', atStationId: 'c', end: 'end' },
+    expect(corridor.forks.map(({ atName, atStationId, end }) => ({
+atName,
+atStationId,
+end
+}))).toEqual([
+      {
+atName: 'B',
+atStationId: 'b',
+end: 'start'
+},
+      {
+atName: 'C',
+atStationId: 'c',
+end: 'end'
+},
     ])
     expect(optionsOf(corridor, 0)).toEqual([
-      { key: 'f', name: 'F', stations: ['f'] },
-      { key: 'g', name: 'G', stations: ['g'] },
+      {
+key: 'f',
+name: 'F',
+stations: ['f']
+},
+      {
+key: 'g',
+name: 'G',
+stations: ['g']
+},
     ])
     expect(optionsOf(corridor, 1)).toEqual([
-      { key: 'd', name: 'D', stations: ['d'] },
-      { key: 'e', name: 'E', stations: ['e'] },
+      {
+key: 'd',
+name: 'D',
+stations: ['d']
+},
+      {
+key: 'e',
+name: 'E',
+stations: ['e']
+},
     ])
   })
 
@@ -54,8 +89,16 @@ describe('planCorridor (§12.3)', () => {
     expect(corridor.path).toEqual(['a', 'b', 'c'])
     expect(corridor.forks.map((fork) => [fork.atStationId, fork.end])).toEqual([['c', 'end']])
     expect(optionsOf(corridor, 0)).toEqual([
-      { key: 'e', name: 'E', stations: ['e'] },
-      { key: 'd2', name: 'D2', stations: ['d', 'd2'] },
+      {
+key: 'e',
+name: 'E',
+stations: ['e']
+},
+      {
+key: 'd2',
+name: 'D2',
+stations: ['d', 'd2']
+},
     ])
   })
 
@@ -63,32 +106,61 @@ describe('planCorridor (§12.3)', () => {
     const corridor = corridorOf(N6)
     expect(corridor.path).toEqual(['a', 'b', 'c'])
     expect(optionsOf(corridor, 0)).toEqual([
-      { key: 'd', name: 'D', stations: ['d'] },
-      { key: 'e', name: 'E', stations: ['e'] },
+      {
+key: 'd',
+name: 'D',
+stations: ['d']
+},
+      {
+key: 'e',
+name: 'E',
+stations: ['e']
+},
     ])
   })
 
   it('N7: ignores a detour chord', () => {
-    expect(corridorOf(N7)).toEqual({ forks: [], path: ['a', 'b', 'c'] })
+    expect(corridorOf(N7)).toEqual({
+forks: [],
+path: ['a', 'b', 'c']
+})
   })
 
   it('N8: breaks a pure cycle at the first station toward its last neighbor', () => {
-    expect(corridorOf(N8)).toEqual({ forks: [], path: ['a', 'c', 'b'] })
+    expect(corridorOf(N8)).toEqual({
+forks: [],
+path: ['a', 'c', 'b']
+})
   })
 
   it('attaches a single start branch reversed so its far station is outermost', () => {
     const spec: NetworkSpec = {
       links: [...(N4.links ?? []), { between: ['f', 'f2'] }],
-      stations: [...N4.stations, { at: point(-1, 2), id: 'f2' }],
+      stations: [...N4.stations, {
+at: point(-1, 2),
+id: 'f2'
+}],
     }
     expect(corridorOf(spec).path).toEqual(['f2', 'f', 'b', 'x', 'y', 'c'])
   })
 
   it('leaves a group with no direct link without a corridor', () => {
     const corridor = corridorOf({
-      links: [{ between: ['a', 'b'], shape: [point(0.5, 2)] }],
-      stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'b' }],
+      links: [{
+between: ['a', 'b'],
+shape: [point(0.5, 2)]
+}],
+      stations: [{
+at: point(0, 0),
+id: 'a'
+}, {
+at: point(1, 0),
+id: 'b'
+}],
     })
-    expect(corridor).toEqual({ forks: [], path: ['a'] })
+    expect(corridor).toEqual({
+forks: [],
+path: ['a']
+})
   })
 })

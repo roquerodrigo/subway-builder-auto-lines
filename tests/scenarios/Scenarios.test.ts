@@ -44,7 +44,10 @@ function runExtend(scenario: ExtendScenario): ScenarioOutcome {
     automatic: endpoint.automaticStationIds,
     fork: endpoint.fork === null
       ? null
-      : { at: endpoint.fork.atStationId, options: endpoint.fork.options.map((option) => option.stationIds) },
+      : {
+at: endpoint.fork.atStationId,
+options: endpoint.fork.options.map((option) => option.stationIds)
+},
     station: endpoint.stationId,
   }))).toEqual(scenario.expected.endpoints)
   expect(plan.hasAction).toBe(scenario.expected.sequence !== null)

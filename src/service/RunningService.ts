@@ -10,7 +10,10 @@ export function runningService(route: Route, configured: LineService): LineServi
   const carsPerTrain = route.carsPerTrain ?? configured.carsPerTrain
   const cycle = cycleSeconds(route)
   if (cycle <= 0 || route.trainSchedule === undefined) {
-    return { carsPerTrain, headwayMinutes: configured.headwayMinutes }
+    return {
+carsPerTrain,
+headwayMinutes: configured.headwayMinutes
+}
   }
   const [peak, midday, offPeak, night] = periodCounts(route.trainSchedule)
   const headway = (count: number, fallback: number): number =>

@@ -90,5 +90,10 @@ function planEndpoint(
     return null
   }
 
-  return { automaticStationIds, fork, name: network.index.name(endpointId), stationId: endpointId }
+  return {
+automaticStationIds,
+fork,
+name: network.index.name(endpointId),
+stationId: endpointId
+}
 }

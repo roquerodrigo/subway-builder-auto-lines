@@ -31,7 +31,11 @@ export function deferred<T>(): { promise: Promise<T>, reject: (error: unknown) =
     reject = onReject
   })
 
-  return { promise, reject, resolve }
+  return {
+promise,
+reject,
+resolve
+}
 }
 
 export function isDisabled(element: HTMLElement): boolean {
@@ -51,9 +55,22 @@ export function renderPanel(autoLines = new FakeAutoLines()): RenderedPanel {
   const notify = vi.fn()
   const nextColor = vi.fn((current: string) => `${current}-next`)
   const geometry = new PanelGeometry()
-  const Panel = createAutoLinesPanel({ autoLines, geometry, nextColor, notify, overlay })
+  const Panel = createAutoLinesPanel({
+autoLines,
+geometry,
+nextColor,
+notify,
+overlay
+})
 
-  return { ...render(<Panel height={650} width={500} />), autoLines, geometry, nextColor, notify, overlay }
+  return {
+...render(<Panel height={650} width={500} />),
+autoLines,
+geometry,
+nextColor,
+notify,
+overlay
+}
 }
 
 export function stationRows(): string[] {

@@ -20,7 +20,10 @@ export function touchSessionIndex(raw: unknown, sessionId: string, now: number):
   }
   lastUsedBySession.set(sessionId, now)
 
-  return { evicted, index: Object.fromEntries(lastUsedBySession) }
+  return {
+evicted,
+index: Object.fromEntries(lastUsedBySession)
+}
 }
 
 function sanitizeSessionIndex(raw: unknown): SessionIndex {

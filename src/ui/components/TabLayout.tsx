@@ -15,7 +15,15 @@ export function TabLayout({ action, children, status }: TabLayoutProps): JSX.Ele
   return (
     <Fragment>
       <div
-        style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 12, marginTop: 12, minHeight: 0, overflowY: 'auto' }}
+        style={{
+display: 'flex',
+flex: 1,
+flexDirection: 'column',
+gap: 12,
+marginTop: 12,
+minHeight: 0,
+overflowY: 'auto'
+}}
       >
         {children}
       </div>

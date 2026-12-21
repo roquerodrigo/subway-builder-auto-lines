@@ -22,7 +22,11 @@ export function findOrphanGroups(state: GameState, network: TrackNetwork): Orpha
     .filter((component) => component.length >= MINIMUM_GROUP_SIZE)
     .filter((component) => component.some((stationId) => lineless.has(stationId)))
     .sort((first, second) => second.length - first.length)
-    .map((stationIds) => ({ key: groupKey(stationIds), label: groupLabel(network, stationIds), stationIds }))
+    .map((stationIds) => ({
+key: groupKey(stationIds),
+label: groupLabel(network, stationIds),
+stationIds
+}))
 }
 
 export function groupKey(stationIds: readonly string[]): string {

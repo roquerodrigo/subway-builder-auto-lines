@@ -32,7 +32,12 @@ export class PanelGeometry {
     const y = Math.round(top)
     panelWindow.style.left = `${x}px`
     panelWindow.style.top = `${y}px`
-    persist({ height: Math.round(rect.height), width: Math.round(rect.width), x, y })
+    persist({
+height: Math.round(rect.height),
+width: Math.round(rect.width),
+x,
+y
+})
   }
 
   clampStored(): void {
@@ -45,7 +50,12 @@ export class PanelGeometry {
     if (x === stored.x && y === stored.y) {
       return
     }
-    persist({ height: stored.height, width: stored.width, x, y })
+    persist({
+height: stored.height,
+width: stored.width,
+x,
+y
+})
   }
 
   clampStoredWhenClosed(): void {

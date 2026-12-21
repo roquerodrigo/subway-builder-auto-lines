@@ -96,7 +96,10 @@ export class SessionSettingsRepository implements SettingsWriter {
       return
     }
     const settings = sanitizeSettings(next)
-    this.change({ settings, status: 'ready' }, true)
+    this.change({
+settings,
+status: 'ready'
+}, true)
     this.enqueueWrite(() => this.storage.set(sessionSettingsKey(sessionId), settings))
   }
 
@@ -156,7 +159,10 @@ export class SessionSettingsRepository implements SettingsWriter {
     if (generation !== this.generation) {
       return
     }
-    this.change({ settings, status: 'ready' }, true)
+    this.change({
+settings,
+status: 'ready'
+}, true)
     this.enqueueWrite(() => this.touchSessionIndex(sessionId))
   }
 

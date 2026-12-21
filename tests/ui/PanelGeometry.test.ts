@@ -8,7 +8,12 @@ function fixedWindow(rect: { height: number, left: number, top: number, width: n
   const panelWindow = document.createElement('div')
   panelWindow.style.position = 'fixed'
   const { height, left, top, width } = rect
-  panelWindow.getBoundingClientRect = () => DOMRect.fromRect({ height, width, x: left, y: top })
+  panelWindow.getBoundingClientRect = () => DOMRect.fromRect({
+height,
+width,
+x: left,
+y: top
+})
   const content = document.createElement('div')
   const root = document.createElement('div')
   content.append(root)
@@ -40,23 +45,61 @@ describe('PanelGeometry', () => {
 
   describe('stored clamp', () => {
     it('pulls an off-screen window back inside the margin', () => {
-      store({ height: 700, width: 500, x: 5000, y: 5000 })
+      store({
+height: 700,
+width: 500,
+x: 5000,
+y: 5000
+})
       new PanelGeometry().clampStored()
-      expect(stored()).toEqual({ height: 700, width: 500, x: 692, y: 92 })
+      expect(stored()).toEqual({
+height: 700,
+width: 500,
+x: 692,
+y: 92
+})
 
-      store({ height: 300, width: 300, x: -40, y: 2 })
+      store({
+height: 300,
+width: 300,
+x: -40,
+y: 2
+})
       new PanelGeometry().clampStored()
-      expect(stored()).toEqual({ height: 300, width: 300, x: 8, y: 8 })
+      expect(stored()).toEqual({
+height: 300,
+width: 300,
+x: 8,
+y: 8
+})
     })
 
     it('pins a window larger than the viewport to the margin and defaults a missing size', () => {
-      store({ height: 900, width: 1500, x: 100, y: 100 })
+      store({
+height: 900,
+width: 1500,
+x: 100,
+y: 100
+})
       new PanelGeometry().clampStored()
-      expect(stored()).toEqual({ height: 900, width: 1500, x: 8, y: 8 })
+      expect(stored()).toEqual({
+height: 900,
+width: 1500,
+x: 8,
+y: 8
+})
 
-      store({ x: 900, y: 300 })
+      store({
+x: 900,
+y: 300
+})
       new PanelGeometry().clampStored()
-      expect(stored()).toEqual({ height: 700, width: 500, x: 692, y: 92 })
+      expect(stored()).toEqual({
+height: 700,
+width: 500,
+x: 692,
+y: 92
+})
     })
 
     it('leaves a window already in view untouched', () => {
@@ -84,7 +127,10 @@ describe('PanelGeometry', () => {
       }).not.toThrow()
 
       vi.restoreAllMocks()
-      store({ x: 5000, y: 5000 })
+      store({
+x: 5000,
+y: 5000
+})
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('full')
       })
@@ -96,30 +142,56 @@ describe('PanelGeometry', () => {
     it('runs on lifecycle hooks only while no panel is open', () => {
       const geometry = new PanelGeometry()
       const release = geometry.trackOpen()
-      store({ x: 5000, y: 5000 })
+      store({
+x: 5000,
+y: 5000
+})
 
       geometry.clampStoredWhenClosed()
-      expect(stored()).toEqual({ x: 5000, y: 5000 })
+      expect(stored()).toEqual({
+x: 5000,
+y: 5000
+})
 
       release()
       release()
       geometry.clampStoredWhenClosed()
-      expect(stored()).toEqual({ height: 700, width: 500, x: 692, y: 92 })
+      expect(stored()).toEqual({
+height: 700,
+width: 500,
+x: 692,
+y: 92
+})
     })
   })
 
   describe('live clamp', () => {
     it('moves the fixed window into view and persists the rounded rect', () => {
-      const root = fixedWindow({ height: 699.6, left: 1100.4, top: -20, width: 500.2 })
+      const root = fixedWindow({
+height: 699.6,
+left: 1100.4,
+top: -20,
+width: 500.2
+})
       new PanelGeometry().clampLive(root)
 
       const panelWindow = root.parentElement?.parentElement as HTMLElement
       expect([panelWindow.style.left, panelWindow.style.top]).toEqual(['692px', '8px'])
-      expect(stored()).toEqual({ height: 700, width: 500, x: 692, y: 8 })
+      expect(stored()).toEqual({
+height: 700,
+width: 500,
+x: 692,
+y: 8
+})
     })
 
     it('leaves a window that is within a pixel of its place', () => {
-      const root = fixedWindow({ height: 700, left: 692.5, top: 50, width: 500 })
+      const root = fixedWindow({
+height: 700,
+left: 692.5,
+top: 50,
+width: 500
+})
       new PanelGeometry().clampLive(root)
 
       expect((root.parentElement?.parentElement as HTMLElement).style.left).toBe('')
@@ -139,7 +211,12 @@ describe('PanelGeometry', () => {
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('full')
       })
-      const root = fixedWindow({ height: 100, left: 0, top: 0, width: 100 })
+      const root = fixedWindow({
+height: 100,
+left: 0,
+top: 0,
+width: 100
+})
       new PanelGeometry().clampLive(root)
 
       expect((root.parentElement?.parentElement as HTMLElement).style.left).toBe('8px')

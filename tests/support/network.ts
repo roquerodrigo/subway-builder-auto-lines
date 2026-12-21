@@ -53,7 +53,11 @@ export function buildNetwork(spec: NetworkSpec): GameState {
     platformsByStation.set(station.id, platforms)
     const platformIds = platforms.map((_, side) => `${station.id}#${side + 1}`)
     platformIds.forEach((id, side) => {
-      stationNodes.push({ center: platforms[side] as Coordinate, id, trackIds: [platformTrackId(id)] })
+      stationNodes.push({
+center: platforms[side] as Coordinate,
+id,
+trackIds: [platformTrackId(id)]
+})
     })
     stations.push({
       coords: station.at,
@@ -74,7 +78,11 @@ export function buildNetwork(spec: NetworkSpec): GameState {
       return
     }
     built.add(`${from}>${to}`)
-    tracks.push({ coords, id: `track-${tracks.length}`, reversable: !oneWay })
+    tracks.push({
+coords,
+id: `track-${tracks.length}`,
+reversable: !oneWay
+})
     const pairs: [string, string][] = oneWay ? [[from, to]] : [[from, to], [to, from]]
     for (const [tail, head] of pairs) {
       graph.set(tail, [...(graph.get(tail) ?? []), { coordsString: head }])
@@ -120,7 +128,13 @@ export function buildNetwork(spec: NetworkSpec): GameState {
       [at[0] + 2 * CROSSOVER_OFFSET_DEGREES, at[1]],
     ]
 
-    return [{ centerLine, id: `crossover-${stationId}`, trackIds: [], trackLanesType: 'parallel', type: 'scissors-crossover' }]
+    return [{
+centerLine,
+id: `crossover-${stationId}`,
+trackIds: [],
+trackLanesType: 'parallel',
+type: 'scissors-crossover'
+}]
   })
 
   return {
@@ -138,7 +152,10 @@ export function buildNetwork(spec: NetworkSpec): GameState {
 export function networkOf(spec: NetworkSpec): NetworkFixture {
   const state = buildNetwork(spec)
 
-  return { network: networkSnapshot(state), state }
+  return {
+network: networkSnapshot(state),
+state
+}
 }
 
 export function platformTrackId(platformId: string): string {
@@ -171,7 +188,11 @@ export function routeOver(
     startStNodeId: platform.id,
   }))
 
-  return { id, stCombos, stNodes }
+  return {
+id,
+stCombos,
+stNodes
+}
 }
 
 export function routeStoppingAt(

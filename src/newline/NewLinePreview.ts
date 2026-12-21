@@ -11,7 +11,11 @@ export function newLineDrawing(network: TrackNetwork, path: readonly string[], c
     .map((stationId) => network.index.position(stationId))
     .filter((position): position is Coordinate => position !== undefined)
 
-  return { color, lines: polyline.length >= 2 ? [polyline] : [], stations }
+  return {
+color,
+lines: polyline.length >= 2 ? [polyline] : [],
+stations
+}
 }
 
 export function newLineStationNames(network: TrackNetwork, path: readonly string[]): string[] {

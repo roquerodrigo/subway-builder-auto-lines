@@ -34,13 +34,19 @@ export class LineCreator {
     const { store } = this.dependencies
     const state = store.state()
     if (hasEditInProgress(state)) {
-      return { kind: 'refused', reason: 'edit-in-progress' }
+      return {
+kind: 'refused',
+reason: 'edit-in-progress'
+}
     }
     const network = snapshotFreeNetwork(this.dependencies, state)
     const group = findOrphanGroups(state, network).find((candidate) => candidate.key === shown.groupKey)
     const current = group === undefined ? null : planCorridor(network, group.stationIds)
     if (current === null || newLinePathChanged(shown.corridor, current, choices)) {
-      return { kind: 'refused', reason: 'network-changed' }
+      return {
+kind: 'refused',
+reason: 'network-changed'
+}
     }
     const path = effectivePath(current, choices)
     const sequence = newLineSequence(network, path)
@@ -85,7 +91,10 @@ export class LineCreator {
     const { yardNote } = this.dependencies.provisioner.provision(routeId)
     this.dependencies.ordering.sortLines()
 
-    return { kind: 'created', yardNote }
+    return {
+kind: 'created',
+yardNote
+}
   }
 
   private discard(routeId: string): void {

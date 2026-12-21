@@ -36,7 +36,12 @@ function bootstrap(): void {
   const provisioner = new ProvisionService(store, settings, apiTrainTypeLookup(api))
   const sorter = new LineSorter(store, settings)
   const coordinatePrecision = (): number | undefined => api.utils?.getConstants?.()?.COORD_PRECISION
-  const buildDependencies = { coordinatePrecision, ordering: sorter, provisioner, store }
+  const buildDependencies = {
+coordinatePrecision,
+ordering: sorter,
+provisioner,
+store
+}
   const committer = new AdaptiveRouteCommitter(store, api)
   const palette = new LineColorPalette()
   const autoLines = new AutoLinesService({

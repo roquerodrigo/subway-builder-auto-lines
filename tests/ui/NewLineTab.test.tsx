@@ -29,13 +29,29 @@ const FORKED_CORRIDOR: NewLineCorridor = {
       atName: 'B',
       atStationId: 'b',
       end: 'start',
-      options: [{ key: 'f', name: 'F', stationIds: ['f'] }, { key: 'g', name: 'G', stationIds: ['g'] }],
+      options: [{
+key: 'f',
+name: 'F',
+stationIds: ['f']
+}, {
+key: 'g',
+name: 'G',
+stationIds: ['g']
+}],
     },
     {
       atName: 'C',
       atStationId: 'c',
       end: 'end',
-      options: [{ key: 'd', name: 'D', stationIds: ['d'] }, { key: 'e', name: 'E', stationIds: ['e'] }],
+      options: [{
+key: 'd',
+name: 'D',
+stationIds: ['d']
+}, {
+key: 'e',
+name: 'E',
+stationIds: ['e']
+}],
     },
   ],
   path: ['b', 'x', 'c'],
@@ -46,7 +62,10 @@ function cityWithOrphans(): FakeAutoLines {
   autoLines.groups = [BIG_GROUP, SMALL_GROUP]
   autoLines.newLines = {
     [BIG_GROUP.key]: newLineView(BIG_GROUP, FORKED_CORRIDOR, '#028800'),
-    [SMALL_GROUP.key]: newLineView(SMALL_GROUP, { forks: [], path: ['p', 'q'] }, '#b600ff'),
+    [SMALL_GROUP.key]: newLineView(SMALL_GROUP, {
+forks: [],
+path: ['p', 'q']
+}, '#b600ff'),
   }
 
   return autoLines
@@ -152,7 +171,10 @@ describe('New line tab', () => {
     const autoLines = new FakeAutoLines()
     const group = orphanGroup(['a', 'b'])
     autoLines.groups = [group]
-    autoLines.newLines = { [group.key]: newLineView(group, { forks: [], path: ['a'] }) }
+    autoLines.newLines = { [group.key]: newLineView(group, {
+forks: [],
+path: ['a']
+}) }
     const { overlay } = renderNewLineTab(autoLines)
 
     screen.getByText('Could not form a line.')
@@ -202,7 +224,10 @@ describe('New line tab', () => {
     const scansBefore = autoLines.orphanGroups.mock.calls.length
     overlay.clear.mockClear()
     await act(async () => {
-      pending.resolve({ kind: 'created', yardNote: null })
+      pending.resolve({
+kind: 'created',
+yardNote: null
+})
       await pending.promise
     })
     screen.getByText('Line created successfully!')
@@ -218,7 +243,10 @@ describe('New line tab', () => {
     autoLines.createResult = () => {
       autoLines.groups = [SMALL_GROUP]
 
-      return Promise.resolve({ kind: 'created', yardNote: 'Line 3 has no yard — assign one in the line panel for its trains to run.' })
+      return Promise.resolve({
+kind: 'created',
+yardNote: 'Line 3 has no yard — assign one in the line panel for its trains to run.'
+})
     }
     const { overlay } = renderNewLineTab(autoLines)
     fireEvent.click(actionButton('Create line'))
@@ -245,7 +273,10 @@ describe('New line tab', () => {
     ['edit-in-progress', 'Finish or discard your route or track edit first.'],
     ['network-changed', 'The network changed — check the plan and try again.'],
   ] as const)('reports a %s refusal', async (reason, status) => {
-    await createWith({ kind: 'refused', reason })
+    await createWith({
+kind: 'refused',
+reason
+})
 
     screen.getByText(status)
   })
@@ -254,7 +285,10 @@ describe('New line tab', () => {
     [['C'], 'Trains can\'t turn back at C. Add a crossover next to it, or draw it with Auto crossovers on, then try again.'],
     [['A', 'B', 'C'], 'Trains can\'t turn back at A, B and C. Add a crossover next to them, or draw them with Auto crossovers on, then try again.'],
   ] as const)('names the termini %o that have no crossover', async (stationNames, status) => {
-    await createWith({ kind: 'no-turnaround', stationNames })
+    await createWith({
+kind: 'no-turnaround',
+stationNames
+})
 
     screen.getByText(status)
     expect(valueOf(END_PROMPT)).toBe('d')
@@ -264,11 +298,25 @@ describe('New line tab', () => {
     const autoLines = cityWithOrphans()
     autoLines.createResult = () => {
       autoLines.newLines[BIG_GROUP.key] = newLineView(BIG_GROUP, {
-        forks: [{ ...FORKED_CORRIDOR.forks[1]!, options: [{ key: 'e', name: 'E', stationIds: ['e'] }, { key: 'h', name: 'H', stationIds: ['h'] }] }],
+        forks: [{
+...FORKED_CORRIDOR.forks[1]!,
+options: [{
+key: 'e',
+name: 'E',
+stationIds: ['e']
+}, {
+key: 'h',
+name: 'H',
+stationIds: ['h']
+}]
+}],
         path: ['b', 'x', 'c'],
       })
 
-      return Promise.resolve({ kind: 'refused', reason: 'network-changed' })
+      return Promise.resolve({
+kind: 'refused',
+reason: 'network-changed'
+})
     }
     renderNewLineTab(autoLines)
     choose(END_PROMPT, 'd')

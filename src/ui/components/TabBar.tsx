@@ -4,10 +4,22 @@ import { disabledClass } from '@/ui/components/theme'
 import { h } from '@/ui/react'
 
 const TABS: readonly { readonly label: string, readonly tab: PanelTab }[] = [
-  { label: 'Extend', tab: 'extend' },
-  { label: 'New line', tab: 'new-line' },
-  { label: 'Per line', tab: 'per-line' },
-  { label: 'Settings', tab: 'settings' },
+  {
+label: 'Extend',
+tab: 'extend'
+},
+  {
+label: 'New line',
+tab: 'new-line'
+},
+  {
+label: 'Per line',
+tab: 'per-line'
+},
+  {
+label: 'Settings',
+tab: 'settings'
+},
 ]
 
 export interface TabBarProps {
@@ -18,7 +30,11 @@ export interface TabBarProps {
 
 export function TabBar({ active, disabled, onSelect }: TabBarProps): JSX.Element {
   return (
-    <div role="tablist" style={{ display: 'flex', flex: 1, gap: 8 }}>
+    <div role="tablist" style={{
+display: 'flex',
+flex: 1,
+gap: 8
+}}>
       {TABS.map(({ label, tab }) => {
         const isActive = tab === active
 
@@ -34,7 +50,11 @@ export function TabBar({ active, disabled, onSelect }: TabBarProps): JSX.Element
               onSelect(tab)
             }}
             role="tab"
-            style={{ cursor: disabled ? 'default' : 'pointer', flex: 1, padding: '8px 0' }}
+            style={{
+cursor: disabled ? 'default' : 'pointer',
+flex: 1,
+padding: '8px 0'
+}}
             type="button"
           >
             {label}

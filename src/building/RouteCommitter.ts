@@ -17,7 +17,10 @@ export class DirectRouteCommitter implements RouteCommitter {
       return Promise.resolve(false)
     }
     const options = { clampSchedule: true }
-    const validated = state.applyRouteStNodesChange(routeId, closedSequence, { ...options, dryRun: true }).success
+    const validated = state.applyRouteStNodesChange(routeId, closedSequence, {
+...options,
+dryRun: true
+}).success
     const accepted = validated && this.store.state().applyRouteStNodesChange?.(routeId, closedSequence, options).success
 
     return Promise.resolve(accepted === true)
@@ -45,10 +48,16 @@ export class EditorRouteCommitter implements RouteCommitter {
       state.setPreviewRoute({ ...route })
       this.store.state().clearPendingStNodeChanges?.()
       for (const platform of route.stNodes.slice(0, -1)) {
-        this.store.state().changePreviewRoute?.({ action: 'remove', stNodeId: platform.id })
+        this.store.state().changePreviewRoute?.({
+action: 'remove',
+stNodeId: platform.id
+})
       }
       for (const platform of closedSequence.slice(0, -1)) {
-        this.store.state().changePreviewRoute?.({ action: 'add', stNodeId: platform.id })
+        this.store.state().changePreviewRoute?.({
+action: 'add',
+stNodeId: platform.id
+})
       }
       await this.store.state().batchPreviewRouteUpdates?.()
       const result = this.store.state().confirmRouteChange?.({ clampSchedule: true })

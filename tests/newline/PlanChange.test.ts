@@ -7,11 +7,20 @@ import { keptChoices, newLinePathChanged } from '@/newline/PlanChange'
 const branch = (...stationIds: string[]): NewLineBranch => {
   const leaf = stationIds.at(-1) ?? ''
 
-  return { key: leaf, name: leaf.toUpperCase(), stationIds }
+  return {
+key: leaf,
+name: leaf.toUpperCase(),
+stationIds
+}
 }
 
 const corridorWith = (endOptions: readonly NewLineBranch[], path: readonly string[] = ['a', 'b', 'c']): NewLineCorridor => ({
-  forks: [{ atName: 'C', atStationId: 'c', end: 'end', options: endOptions }],
+  forks: [{
+atName: 'C',
+atStationId: 'c',
+end: 'end',
+options: endOptions
+}],
   path,
 })
 
@@ -40,11 +49,25 @@ describe('keptChoices (D12)', () => {
   it('keeps each choice its fork still offers and drops the others', () => {
     const corridor: NewLineCorridor = {
       forks: [
-        { atName: 'A', atStationId: 'a', end: 'start', options: [branch('p'), branch('q')] },
-        { atName: 'C', atStationId: 'c', end: 'end', options: [branch('d'), branch('e')] },
+        {
+atName: 'A',
+atStationId: 'a',
+end: 'start',
+options: [branch('p'), branch('q')]
+},
+        {
+atName: 'C',
+atStationId: 'c',
+end: 'end',
+options: [branch('d'), branch('e')]
+},
       ],
       path: ['a', 'b', 'c'],
     }
-    expect(keptChoices(corridor, { a: 'z', c: 'e', gone: 'x' })).toEqual({ c: 'e' })
+    expect(keptChoices(corridor, {
+a: 'z',
+c: 'e',
+gone: 'x'
+})).toEqual({ c: 'e' })
   })
 })

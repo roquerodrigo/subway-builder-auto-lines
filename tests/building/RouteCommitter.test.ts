@@ -6,8 +6,15 @@ import type { StationNode } from '@/game/Station'
 import { chooseRouteCommitter, DirectRouteCommitter, EditorRouteCommitter } from '@/building/RouteCommitter'
 import { RouteEditGuard } from '@/building/RouteEditGuard'
 
-const platform = (id: string): StationNode => ({ center: [0, 0], id })
-const baseState: GameState = { money: 0, ownedTrainCount: 0, tracks: [] }
+const platform = (id: string): StationNode => ({
+center: [0, 0],
+id
+})
+const baseState: GameState = {
+money: 0,
+ownedTrainCount: 0,
+tracks: []
+}
 
 describe('DirectRouteCommitter', () => {
   it('reports false without the direct commit action', async () => {
@@ -16,7 +23,10 @@ describe('DirectRouteCommitter', () => {
 
   it('does not commit when the dry run fails', async () => {
     const apply = vi.fn(() => ({ success: false }))
-    const committer = new DirectRouteCommitter({ state: () => ({ ...baseState, applyRouteStNodesChange: apply }) })
+    const committer = new DirectRouteCommitter({ state: () => ({
+...baseState,
+applyRouteStNodesChange: apply
+}) })
     expect(await committer.commit('r', [platform('a')])).toBe(false)
     expect(apply).toHaveBeenCalledTimes(1)
   })
@@ -40,18 +50,27 @@ describe('EditorRouteCommitter', () => {
         return { success }
       },
       discardPreviewRoute: () => calls.push('discard'),
-      routes: [{ id: 'r', stNodes: [platform('a'), platform('b'), platform('a')] }],
+      routes: [{
+id: 'r',
+stNodes: [platform('a'), platform('b'), platform('a')]
+}],
       setManualRouteOrdering: (manual) => calls.push(`manual:${String(manual)}`),
       setPreviewRoute: () => calls.push('preview'),
     }
 
-    return { calls, state }
+    return {
+calls,
+state
+}
   }
 
   it('replaces the stops through the editor and restores the pause state', async () => {
     const { calls, state } = editorState(true)
     const setPause = vi.fn()
-    const api = { actions: { setPause }, gameState: { isPaused: () => false } }
+    const api = {
+actions: { setPause },
+gameState: { isPaused: () => false }
+}
     const sequence = [platform('a'), platform('b'), platform('c'), platform('a')]
     expect(await new EditorRouteCommitter({ state: () => state }, api).commit('r', sequence)).toBe(true)
     expect(calls).toEqual([
@@ -84,7 +103,10 @@ describe('EditorRouteCommitter', () => {
 
 describe('chooseRouteCommitter', () => {
   it('prefers the direct commit and falls back to the editor', () => {
-    const direct = { state: () => ({ ...baseState, applyRouteStNodesChange: () => ({ success: true }) }) }
+    const direct = { state: () => ({
+...baseState,
+applyRouteStNodesChange: () => ({ success: true })
+}) }
     expect(chooseRouteCommitter(direct, undefined)).toBeInstanceOf(DirectRouteCommitter)
     expect(chooseRouteCommitter({ state: () => baseState }, undefined)).toBeInstanceOf(EditorRouteCommitter)
   })
@@ -100,7 +122,13 @@ describe('RouteEditGuard', () => {
     const button = document.createElement('div')
     button.title = 'Auto Lines'
     Object.assign(button, {
-      __reactFiber$test: { memoizedProps: {}, return: { memoizedProps: { value: { setUserAction, userAction: 'none' } } } },
+      __reactFiber$test: {
+memoizedProps: {},
+return: { memoizedProps: { value: {
+setUserAction,
+userAction: 'none'
+} } }
+},
     })
     document.body.append(button)
     const guard = new RouteEditGuard()

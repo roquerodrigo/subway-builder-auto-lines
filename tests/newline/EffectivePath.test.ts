@@ -11,13 +11,27 @@ import { N3, N5, stationIdsOf } from './examples'
 const branch = (...stationIds: string[]): NewLineBranch => {
   const leaf = stationIds.at(-1) ?? ''
 
-  return { key: leaf, name: leaf.toUpperCase(), stationIds }
+  return {
+key: leaf,
+name: leaf.toUpperCase(),
+stationIds
+}
 }
 
 const N9_CORRIDOR: NewLineCorridor = {
   forks: [
-    { atName: 'B', atStationId: 'b', end: 'start', options: [branch('f')] },
-    { atName: 'C', atStationId: 'c', end: 'end', options: [branch('d', 'f')] },
+    {
+atName: 'B',
+atStationId: 'b',
+end: 'start',
+options: [branch('f')]
+},
+    {
+atName: 'C',
+atStationId: 'c',
+end: 'end',
+options: [branch('d', 'f')]
+},
   ],
   path: ['b', 'x', 'y', 'c'],
 }
@@ -30,11 +44,17 @@ describe('effectivePath (F3.3)', () => {
   })
 
   it('N3: attaches the start choice reversed and the end choice appended', () => {
-    expect(effectivePath(n3, { b: 'f', c: 'd' })).toEqual(['f', 'b', 'x', 'y', 'c', 'd'])
+    expect(effectivePath(n3, {
+b: 'f',
+c: 'd'
+})).toEqual(['f', 'b', 'x', 'y', 'c', 'd'])
   })
 
   it('attaches only the forks that have a known choice', () => {
-    expect(effectivePath(n3, { b: 'unknown', c: 'e' })).toEqual(['b', 'x', 'y', 'c', 'e'])
+    expect(effectivePath(n3, {
+b: 'unknown',
+c: 'e'
+})).toEqual(['b', 'x', 'y', 'c', 'e'])
   })
 
   it('N5: attaches a multi-station branch', () => {
@@ -43,17 +63,33 @@ describe('effectivePath (F3.3)', () => {
   })
 
   it('N9: cuts a chosen branch before its first station already in the path (D18)', () => {
-    expect(effectivePath(N9_CORRIDOR, { b: 'f', c: 'f' })).toEqual(['f', 'b', 'x', 'y', 'c', 'd'])
+    expect(effectivePath(N9_CORRIDOR, {
+b: 'f',
+c: 'f'
+})).toEqual(['f', 'b', 'x', 'y', 'c', 'd'])
   })
 
   it('attaches nothing when the chosen branch starts on the path (D18)', () => {
     const corridor: NewLineCorridor = {
       forks: [
-        { atName: 'B', atStationId: 'b', end: 'start', options: [branch('f', 'g'), branch('h')] },
-        { atName: 'C', atStationId: 'c', end: 'end', options: [branch('g', 'k'), branch('m')] },
+        {
+atName: 'B',
+atStationId: 'b',
+end: 'start',
+options: [branch('f', 'g'), branch('h')]
+},
+        {
+atName: 'C',
+atStationId: 'c',
+end: 'end',
+options: [branch('g', 'k'), branch('m')]
+},
       ],
       path: ['b', 'c'],
     }
-    expect(effectivePath(corridor, { b: 'g', c: 'k' })).toEqual(['g', 'f', 'b', 'c'])
+    expect(effectivePath(corridor, {
+b: 'g',
+c: 'k'
+})).toEqual(['g', 'f', 'b', 'c'])
   })
 })

@@ -21,7 +21,10 @@ export function fakeGame(initial: GameState, options: FakeGameOptions = {}): Fak
   const replaceRoute = (routeId: string, stNodes: readonly StationNode[]): void => {
     current = {
       ...current,
-      routes: (current.routes ?? []).map((route) => (route.id === routeId ? { ...route, stNodes } : route)),
+      routes: (current.routes ?? []).map((route) => (route.id === routeId ? {
+...route,
+stNodes
+} : route)),
     }
   }
   const actions: Partial<GameState> = {
@@ -38,7 +41,10 @@ export function fakeGame(initial: GameState, options: FakeGameOptions = {}): Fak
     },
     deleteRoute: (routeId) => {
       deletedRoutes.push(routeId)
-      current = { ...current, routes: (current.routes ?? []).filter((route) => route.id !== routeId) }
+      current = {
+...current,
+routes: (current.routes ?? []).filter((route) => route.id !== routeId)
+}
     },
     generateRoute: (generateOptions) => {
       const route: Route = {
@@ -49,7 +55,10 @@ export function fakeGame(initial: GameState, options: FakeGameOptions = {}): Fak
         shape: generateOptions.customShape ?? 'circle',
         stNodes: [],
       }
-      current = { ...current, routes: [...(current.routes ?? []), route] }
+      current = {
+...current,
+routes: [...(current.routes ?? []), route]
+}
 
       return route
     },
@@ -66,8 +75,14 @@ export function fakeGame(initial: GameState, options: FakeGameOptions = {}): Fak
     appliedSequences,
     deletedRoutes,
     patch(changes) {
-      current = { ...current, ...changes }
+      current = {
+...current,
+...changes
+}
     },
-    state: () => ({ ...actions, ...current }),
+    state: () => ({
+...actions,
+...current
+}),
   }
 }

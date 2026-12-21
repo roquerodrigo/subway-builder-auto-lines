@@ -36,5 +36,10 @@ export function trainScheduleFor(cycle: number, headways: HeadwayMinutes, tphLim
   const lowDemand = Math.min(mediumDemand, count(headways.offPeak))
   const veryLowDemand = Math.min(lowDemand, count(headways.night))
 
-  return { highDemand, lowDemand, mediumDemand, veryLowDemand }
+  return {
+highDemand,
+lowDemand,
+mediumDemand,
+veryLowDemand
+}
 }
