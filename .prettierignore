@@ -3,6 +3,8 @@ dist/
 logs/
 coverage/
 package-lock.json
+# Written by the scenario tests.
+docs/scenarios/
 # Written by Release Autopilot.
 CHANGELOG.md
 # Delivered verbatim by repository-governance.

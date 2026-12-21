@@ -1,14 +1,14 @@
-import type { Route } from '@/game/Route'
-import type { GameStateSource, LineOrdering, SettingsReader } from '@/service/ServicePorts'
+import type { Route } from '@/game/Route';
+import type { GameStateSource, LineOrdering, SettingsReader } from '@/service/ServicePorts';
 
-import { isRealLine } from '@/service/RouteFacts'
-import { logger } from '@/shared/Logger'
+import { isRealLine } from '@/service/RouteFacts';
+import { logger } from '@/shared/Logger';
 
 export class LineSorter implements LineOrdering {
   private readonly collator = new Intl.Collator(undefined, {
-numeric: true,
-sensitivity: 'base'
-})
+    numeric: true,
+    sensitivity: 'base',
+  });
 
   constructor(
     private readonly store: GameStateSource,
@@ -17,38 +17,40 @@ sensitivity: 'base'
 
   sortLines(): void {
     try {
-      this.sortOrThrow()
+      this.sortOrThrow();
     } catch (error) {
-      logger.warn('sortLines', error)
+      logger.warn('sortLines', error);
     }
   }
 
   private compare(first: Route, second: Route): number {
-    return this.collator.compare(displayKey(first), displayKey(second))
+    return this.collator.compare(displayKey(first), displayKey(second));
   }
 
   private sortOrThrow(): void {
-    const settingsState = this.settings.current()
+    const settingsState = this.settings.current();
     if (settingsState.status !== 'ready' || !settingsState.settings.sortLinesByName) {
-      return
+      return;
     }
-    const state = this.store.state()
-    const routes = state.routes ?? []
+    const state = this.store.state();
+    const routes = state.routes ?? [];
     const sorted = [
-      ...routes.filter((route) => isRealLine(route)).sort((first, second) => this.compare(first, second)),
+      ...routes
+        .filter((route) => isRealLine(route))
+        .sort((first, second) => this.compare(first, second)),
       ...routes.filter((route) => !isRealLine(route)),
-    ]
+    ];
     if (sorted.every((route, position) => route.id === routes[position]?.id)) {
-      return
+      return;
     }
-    state.setRoutes?.(sorted, false)
+    state.setRoutes?.(sorted, false);
   }
 }
 
 function displayKey(route: Route): string {
   if (typeof route.fullName === 'string' && route.fullName !== '') {
-    return route.fullName
+    return route.fullName;
   }
 
-  return route.bullet ?? ''
+  return route.bullet ?? '';
 }

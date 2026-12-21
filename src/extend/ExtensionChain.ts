@@ -1,16 +1,16 @@
-import type { Fork, ForkChoices, ForkOption, PlanEndpoint } from '@/extend/ExtendPlan'
+import type { Fork, ForkChoices, ForkOption, PlanEndpoint } from '@/extend/ExtendPlan';
 
 export function chainOf(endpoint: PlanEndpoint, choices: ForkChoices): readonly string[] {
-  const branch = chosenOption(endpoint.fork, choices)?.stationIds ?? []
+  const branch = chosenOption(endpoint.fork, choices)?.stationIds ?? [];
 
-  return [...endpoint.automaticStationIds, ...branch]
+  return [...endpoint.automaticStationIds, ...branch];
 }
 
 export function chosenOption(fork: Fork | null, choices: ForkChoices): ForkOption | undefined {
   if (fork === null) {
-    return undefined
+    return undefined;
   }
-  const terminusId = choices[fork.atStationId]
+  const terminusId = choices[fork.atStationId];
 
-  return fork.options.find((option) => option.terminusId === terminusId)
+  return fork.options.find((option) => option.terminusId === terminusId);
 }

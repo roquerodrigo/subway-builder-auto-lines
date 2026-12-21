@@ -1,8 +1,12 @@
-import type { GameControl } from './GameControl'
+import type { GameControl } from './GameControl';
 
 export interface PanelSnapshot {
-  readonly selects: readonly { readonly label: string, readonly options: readonly string[], readonly value: string }[]
-  readonly text: string
+  readonly selects: readonly {
+    readonly label: string;
+    readonly options: readonly string[];
+    readonly value: string;
+  }[];
+  readonly text: string;
 }
 
 const PANEL_SCRIPT = String.raw`
@@ -24,7 +28,7 @@ async function ensureOpen() {
     await wait(700)
   }
 }
-`
+`;
 
 export class PanelDriver {
   constructor(private readonly control: GameControl) {}
@@ -37,7 +41,7 @@ export class PanelDriver {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, option.value)
       select.dispatchEvent(new Event('change', { bubbles: true }))
       await wait(700)
-    `)
+    `);
   }
 
   async clickAction(label: string, settleMilliseconds = 3500): Promise<PanelSnapshot> {
@@ -46,7 +50,7 @@ export class PanelDriver {
       if (!target || target.disabled) throw new Error('action not available: ' + ${JSON.stringify(label)})
       target.click()
       await wait(${settleMilliseconds})
-    `)
+    `);
   }
 
   async openTab(name: string): Promise<PanelSnapshot> {
@@ -55,7 +59,7 @@ export class PanelDriver {
       await wait(300)
       buttons().find((button) => button.textContent === ${JSON.stringify(name)})?.click()
       await wait(700)
-    `)
+    `);
   }
 
   private async run(body: string): Promise<PanelSnapshot> {
@@ -64,6 +68,6 @@ export class PanelDriver {
       await ensureOpen()
       ${body}
       return snapshot()
-    })()`)
+    })()`);
   }
 }

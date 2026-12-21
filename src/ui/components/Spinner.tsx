@@ -1,9 +1,9 @@
-import { h } from '@/ui/react'
+import { h } from '@/ui/react';
 
-const SPIN_ANIMATION = 'autolines-spin'
+const SPIN_ANIMATION = 'autolines-spin';
 
 export interface SpinnerProps {
-  readonly label: string
+  readonly label: string;
 }
 
 export function Spinner({ label }: SpinnerProps): JSX.Element {
@@ -11,12 +11,12 @@ export function Spinner({ label }: SpinnerProps): JSX.Element {
     <div
       role="status"
       style={{
-alignItems: 'center',
-display: 'flex',
-flexDirection: 'column',
-gap: 12,
-justifyContent: 'center'
-}}
+        alignItems: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        justifyContent: 'center',
+      }}
     >
       <style>{`@keyframes ${SPIN_ANIMATION} { to { transform: rotate(360deg); } }`}</style>
       <span
@@ -33,5 +33,5 @@ justifyContent: 'center'
       />
       <span className="text-sm text-muted-foreground">{label}</span>
     </div>
-  )
+  );
 }

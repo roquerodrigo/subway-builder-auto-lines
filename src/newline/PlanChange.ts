@@ -1,17 +1,17 @@
-import type { BranchChoices, NewLineCorridor } from '@/newline/NewLinePlan'
+import type { BranchChoices, NewLineCorridor } from '@/newline/NewLinePlan';
 
-import { effectivePath } from '@/newline/EffectivePath'
+import { effectivePath } from '@/newline/EffectivePath';
 
 export function keptChoices(corridor: NewLineCorridor, choices: BranchChoices): BranchChoices {
-  const kept: Partial<Record<string, string>> = {}
+  const kept: Partial<Record<string, string>> = {};
   for (const fork of corridor.forks) {
-    const chosenKey = choices[fork.atStationId]
+    const chosenKey = choices[fork.atStationId];
     if (fork.options.some((option) => option.key === chosenKey)) {
-      kept[fork.atStationId] = chosenKey
+      kept[fork.atStationId] = chosenKey;
     }
   }
 
-  return kept
+  return kept;
 }
 
 export function newLinePathChanged(
@@ -20,16 +20,18 @@ export function newLinePathChanged(
   choices: BranchChoices,
 ): boolean {
   if (current === null) {
-    return true
+    return true;
   }
 
-  return effectivePath(previous, choices).join('|') !== effectivePath(current, choices).join('|')
-    || forkSignature(previous) !== forkSignature(current)
+  return (
+    effectivePath(previous, choices).join('|') !== effectivePath(current, choices).join('|') ||
+    forkSignature(previous) !== forkSignature(current)
+  );
 }
 
 function forkSignature(corridor: NewLineCorridor): string {
   return corridor.forks
     .flatMap((fork) => fork.options.map((option) => `${fork.atStationId}>${option.key}`))
     .sort()
-    .join('|')
+    .join('|');
 }

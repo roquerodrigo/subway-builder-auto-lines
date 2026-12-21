@@ -151,11 +151,11 @@ node scripts/cdp-eval.mjs 'Object.keys(window.__subwayBuilder_storeCallbacks__.g
 
 ### Paths & overrides
 
-| Var | Default | Used by |
-|---|---|---|
-| `SB_DATA_DIR` | `~/Library/Application Support/metro-maker4` | `install-mod` (mod lands in `<dir>/mods/auto-lines/`) |
-| `SB_APP` | `/Applications/Subway Builder.app` | `debug` (the `.app` bundle to launch) |
-| `SB_DEBUG_PORT` | `9222` | `debug` / `cdp-eval` (Chrome DevTools Protocol port) |
+| Var             | Default                                      | Used by                                               |
+| --------------- | -------------------------------------------- | ----------------------------------------------------- |
+| `SB_DATA_DIR`   | `~/Library/Application Support/metro-maker4` | `install-mod` (mod lands in `<dir>/mods/auto-lines/`) |
+| `SB_APP`        | `/Applications/Subway Builder.app`           | `debug` (the `.app` bundle to launch)                 |
+| `SB_DEBUG_PORT` | `9222`                                       | `debug` / `cdp-eval` (Chrome DevTools Protocol port)  |
 
 ## Known limitations
 

@@ -1,27 +1,27 @@
-import type { TrackNetwork } from '@/network/TrackNetwork'
+import type { TrackNetwork } from '@/network/TrackNetwork';
 
-import { backPlatform, nextPlatform, terminusPlatform } from '@/network/PlatformChoice'
+import { backPlatform, nextPlatform, terminusPlatform } from '@/network/PlatformChoice';
 
 export interface SpliceResult {
-  readonly newTerminusId: null | string
-  readonly platformIds: readonly string[]
+  readonly newTerminusId: null | string;
+  readonly platformIds: readonly string[];
 }
 
 interface ChainStep {
-  readonly platformId: string
-  readonly stationId: string
+  readonly platformId: string;
+  readonly stationId: string;
 }
 
 interface SpliceStart {
-  readonly entering: string
-  readonly exitFrom: (fromPlatformId: string) => string
-  readonly terminusId: string
+  readonly entering: string;
+  readonly exitFrom: (fromPlatformId: string) => string;
+  readonly terminusId: string;
 }
 
 interface TerminusRun {
-  readonly after: readonly string[]
-  readonly before: readonly string[]
-  readonly entries: readonly string[]
+  readonly after: readonly string[];
+  readonly before: readonly string[];
+  readonly entries: readonly string[];
 }
 
 export function splice(
@@ -31,27 +31,33 @@ export function splice(
   chain: readonly string[],
 ): SpliceResult {
   const stationOf = (platformId: string | undefined): string | undefined =>
-    platformId === undefined ? undefined : network.index.stationOfPlatform.get(platformId)
-  const run = terminusRun(openCycle, (platformId) => stationOf(platformId) === terminusId)
-  const entering = run?.entries[0]
+    platformId === undefined ? undefined : network.index.stationOfPlatform.get(platformId);
+  const run = terminusRun(openCycle, (platformId) => stationOf(platformId) === terminusId);
+  const entering = run?.entries[0];
   if (run === null || entering === undefined) {
-    return unchanged(openCycle)
+    return unchanged(openCycle);
   }
-  const previousStation = stationOf((run.before.length > 0 ? run.before : run.after).at(-1)) ?? terminusId
-  const exitFrom = (fromPlatformId: string): string => (run.entries.length >= 2
-    ? run.entries.at(-1) ?? entering
-    : backPlatform(network, terminusId, entering, previousStation, fromPlatformId))
-  const steps = outboundSteps(network, {
-entering,
-exitFrom,
-terminusId
-}, chain)
-  const lastStep = steps.at(-1)
+  const previousStation =
+    stationOf((run.before.length > 0 ? run.before : run.after).at(-1)) ?? terminusId;
+  const exitFrom = (fromPlatformId: string): string =>
+    run.entries.length >= 2
+      ? (run.entries.at(-1) ?? entering)
+      : backPlatform(network, terminusId, entering, previousStation, fromPlatformId);
+  const steps = outboundSteps(
+    network,
+    {
+      entering,
+      exitFrom,
+      terminusId,
+    },
+    chain,
+  );
+  const lastStep = steps.at(-1);
   if (lastStep === undefined) {
-    return unchanged(openCycle)
+    return unchanged(openCycle);
   }
-  const inbound = inboundPlatforms(network, steps, terminusId)
-  const exit = exitFrom(inbound.at(-1) ?? lastStep.platformId)
+  const inbound = inboundPlatforms(network, steps, terminusId);
+  const exit = exitFrom(inbound.at(-1) ?? lastStep.platformId);
 
   return {
     newTerminusId: lastStep.stationId,
@@ -63,83 +69,92 @@ terminusId
       exit,
       ...run.after,
     ],
-  }
+  };
 }
 
-function inboundPlatforms(network: TrackNetwork, steps: readonly ChainStep[], terminusId: string): string[] {
-  const inbound: string[] = []
+function inboundPlatforms(
+  network: TrackNetwork,
+  steps: readonly ChainStep[],
+  terminusId: string,
+): string[] {
+  const inbound: string[] = [];
   for (let position = steps.length - 2; position >= 0; position--) {
-    const step = steps[position] as ChainStep
-    const from = inbound.at(-1) ?? (steps.at(-1) as ChainStep).platformId
-    const toward = steps[position - 1]?.stationId ?? terminusId
-    inbound.push(backPlatform(network, step.stationId, step.platformId, toward, from))
+    const step = steps[position] as ChainStep;
+    const from = inbound.at(-1) ?? (steps.at(-1) as ChainStep).platformId;
+    const toward = steps[position - 1]?.stationId ?? terminusId;
+    inbound.push(backPlatform(network, step.stationId, step.platformId, toward, from));
   }
 
-  return inbound
+  return inbound;
 }
 
-function outboundSteps(network: TrackNetwork, from: SpliceStart, chain: readonly string[]): ChainStep[] {
-  const steps: ChainStep[] = []
-  let platformId = from.entering
+function outboundSteps(
+  network: TrackNetwork,
+  from: SpliceStart,
+  chain: readonly string[],
+): ChainStep[] {
+  const steps: ChainStep[] = [];
+  let platformId = from.entering;
   for (const [position, stationId] of chain.entries()) {
-    const isTerminus = position === chain.length - 1
-    const previous = steps.at(-1)
-    const returnPlatformFor = (candidate: string): string => (previous === undefined
-      ? from.exitFrom(candidate)
-      : backPlatform(
-          network,
-          previous.stationId,
-          previous.platformId,
-          steps.at(-2)?.stationId ?? from.terminusId,
-          candidate,
-        ))
+    const isTerminus = position === chain.length - 1;
+    const previous = steps.at(-1);
+    const returnPlatformFor = (candidate: string): string =>
+      previous === undefined
+        ? from.exitFrom(candidate)
+        : backPlatform(
+            network,
+            previous.stationId,
+            previous.platformId,
+            steps.at(-2)?.stationId ?? from.terminusId,
+            candidate,
+          );
     const next = isTerminus
       ? terminusPlatform(network, platformId, stationId, returnPlatformFor)
-      : nextPlatform(network, platformId, stationId)
+      : nextPlatform(network, platformId, stationId);
     if (next === undefined) {
-      throw new Error(`Station ${stationId} has no platform to extend the line to.`)
+      throw new Error(`Station ${stationId} has no platform to extend the line to.`);
     }
     steps.push({
-platformId: next,
-stationId
-})
-    platformId = next
+      platformId: next,
+      stationId,
+    });
+    platformId = next;
   }
 
-  return steps
+  return steps;
 }
 
 function terminusRun(
   cycle: readonly string[],
   belongs: (platformId: string | undefined) => boolean,
 ): null | TerminusRun {
-  const first = cycle.findIndex((platformId) => belongs(platformId))
+  const first = cycle.findIndex((platformId) => belongs(platformId));
   if (first < 0) {
-    return null
+    return null;
   }
-  const size = cycle.length
-  let start = first
-  let length = 1
+  const size = cycle.length;
+  let start = first;
+  let length = 1;
   while (length < size && belongs(cycle[(start + length) % size])) {
-    length++
+    length++;
   }
   while (length < size && belongs(cycle[(start - 1 + size) % size])) {
-    start = (start - 1 + size) % size
-    length++
+    start = (start - 1 + size) % size;
+    length++;
   }
-  const rotated = start + length > size ? [...cycle.slice(start), ...cycle.slice(0, start)] : cycle
-  const runStart = rotated === cycle ? start : 0
+  const rotated = start + length > size ? [...cycle.slice(start), ...cycle.slice(0, start)] : cycle;
+  const runStart = rotated === cycle ? start : 0;
 
   return {
     after: rotated.slice(runStart + length),
     before: rotated.slice(0, runStart),
     entries: rotated.slice(runStart, runStart + length),
-  }
+  };
 }
 
 function unchanged(openCycle: readonly string[]): SpliceResult {
   return {
-newTerminusId: null,
-platformIds: [...openCycle]
-}
+    newTerminusId: null,
+    platformIds: [...openCycle],
+  };
 }

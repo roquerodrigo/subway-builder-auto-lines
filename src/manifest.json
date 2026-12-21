@@ -1,13 +1,13 @@
 {
-    "id": "auto-lines",
-    "name": "Auto Lines",
-    "description": "Automates line building: extend a line along its corridor, or create a new line from unconnected stations, with one click.",
-    "version": "1.4.1",
-    "author": {
-        "name": "Rodrigo Roque"
-    },
-    "main": "index.js",
-    "dependencies": {
-        "subway-builder": ">=1.4.0"
-    }
+  "id": "auto-lines",
+  "name": "Auto Lines",
+  "description": "Automates line building: extend a line along its corridor, or create a new line from unconnected stations, with one click.",
+  "version": "1.4.1",
+  "author": {
+    "name": "Rodrigo Roque"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "subway-builder": ">=1.4.0"
+  }
 }
