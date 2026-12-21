@@ -31,7 +31,10 @@ export function extensionSequence(
     }
   }
 
-  return { newTerminusIds, platformIds: closeCycle(openCycle) }
+  return {
+newTerminusIds,
+platformIds: closeCycle(openCycle)
+}
 }
 
 function closeCycle(openCycle: readonly string[]): readonly string[] {

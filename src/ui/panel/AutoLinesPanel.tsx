@@ -49,13 +49,24 @@ export function createAutoLinesPanel(dependencies: AutoLinesPanelDependencies): 
     const ActiveTab = TAB_COMPONENTS[state.tab]
 
     return (
-      <div className="text-sm" ref={root} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <div style={{ alignItems: 'stretch', display: 'flex', gap: 8 }}>
+      <div className="text-sm" ref={root} style={{
+display: 'flex',
+flexDirection: 'column',
+height: '100%'
+}}>
+        <div style={{
+alignItems: 'stretch',
+display: 'flex',
+gap: 8
+}}>
           <TabBar
             active={state.tab}
             disabled={state.busy}
             onSelect={(tab) => {
-              dispatch({ tab, type: 'switch-tab' })
+              dispatch({
+tab,
+type: 'switch-tab'
+})
             }}
           />
           <button
@@ -65,7 +76,10 @@ export function createAutoLinesPanel(dependencies: AutoLinesPanelDependencies): 
             onClick={() => {
               dispatch({ type: 'reload' })
             }}
-            style={{ cursor: state.busy ? 'default' : 'pointer', padding: '0 12px' }}
+            style={{
+cursor: state.busy ? 'default' : 'pointer',
+padding: '0 12px'
+}}
             title="Reload options"
             type="button"
           >

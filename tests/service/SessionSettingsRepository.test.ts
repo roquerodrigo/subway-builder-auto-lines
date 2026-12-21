@@ -29,7 +29,11 @@ function setup(initialSessionId: null | string = 'game-a'): {
   let now = 1000
   const repository = new SessionSettingsRepository(storage, { currentSessionId: () => game.sessionId }, () => ++now)
 
-  return { game, repository, storage }
+  return {
+game,
+repository,
+storage
+}
 }
 
 describe('SessionSettingsRepository', () => {
@@ -51,7 +55,10 @@ describe('SessionSettingsRepository', () => {
     const binding = repository.bind()
     expect(repository.current()).toEqual({ status: 'loading' })
     await binding
-    expect(repository.current()).toEqual({ settings: DEFAULT_SERVICE_SETTINGS, status: 'ready' })
+    expect(repository.current()).toEqual({
+settings: DEFAULT_SERVICE_SETTINGS,
+status: 'ready'
+})
     await settled()
     expect(storage.entries.get(SESSION_INDEX_KEY)).toEqual({ 'game-a': expect.any(Number) as number })
   })
@@ -66,9 +73,15 @@ describe('SessionSettingsRepository', () => {
 
   it('loads and sanitizes the stored settings of the session', async () => {
     const { repository, storage } = setup()
-    storage.entries.set(sessionSettingsKey('game-a'), { carsPerTrain: 99, headwayMinutes: { peak: 'x' } })
+    storage.entries.set(sessionSettingsKey('game-a'), {
+carsPerTrain: 99,
+headwayMinutes: { peak: 'x' }
+})
     await repository.bind()
-    expect(settingsOf(repository.current())).toMatchObject({ carsPerTrain: 15, headwayMinutes: { peak: 5 } })
+    expect(settingsOf(repository.current())).toMatchObject({
+carsPerTrain: 15,
+headwayMinutes: { peak: 5 }
+})
   })
 
   it('never reads the legacy localStorage entry', async () => {
@@ -130,7 +143,12 @@ describe('SessionSettingsRepository', () => {
   it('gives a new game the defaults and restores each save on load', async () => {
     const { game, repository } = setup()
     await repository.bind()
-    repository.save(settingsWith({ headwayMinutes: { midday: 15, night: 60, offPeak: 30, peak: 3 } }))
+    repository.save(settingsWith({ headwayMinutes: {
+midday: 15,
+night: 60,
+offPeak: 30,
+peak: 3
+} }))
     const ending = repository.onGameEnd()
     expect(repository.current()).toEqual({ status: 'loading' })
     await ending
@@ -143,12 +161,18 @@ describe('SessionSettingsRepository', () => {
 
     game.sessionId = 'game-a'
     await repository.bind()
-    expect(settingsOf(repository.current())).toMatchObject({ carsPerTrain: 10, headwayMinutes: { peak: 3 } })
+    expect(settingsOf(repository.current())).toMatchObject({
+carsPerTrain: 10,
+headwayMinutes: { peak: 3 }
+})
     await repository.onGameEnd()
 
     game.sessionId = 'game-b'
     await repository.bind()
-    expect(settingsOf(repository.current())).toMatchObject({ carsPerTrain: 6, headwayMinutes: { peak: 5 } })
+    expect(settingsOf(repository.current())).toMatchObject({
+carsPerTrain: 6,
+headwayMinutes: { peak: 5 }
+})
   })
 
   it('reloads the same save after its game ended, without rebinding lazily in between', async () => {

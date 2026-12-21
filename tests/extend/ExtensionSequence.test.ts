@@ -13,9 +13,19 @@ describe('extensionSequence', () => {
     const spec: NetworkSpec = {
       links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }],
       stations: [
-        { at: point(0, 0), id: 'a' },
-        { at: point(1, 0), id: 'b', platforms: 1 },
-        { at: point(2, 0), id: 'c' },
+        {
+at: point(0, 0),
+id: 'a'
+},
+        {
+at: point(1, 0),
+id: 'b',
+platforms: 1
+},
+        {
+at: point(2, 0),
+id: 'c'
+},
       ],
     }
     const { network, plan, route } = planned(spec, sequenceOf('a#1 b#1 a#1'))
@@ -37,8 +47,14 @@ describe('extensionSequence', () => {
     const { network, plan, state } = planned(straightLine, sequenceOf('a#1 b#1 a#1'))
     const open = routeOver(state, sequenceOf('a#1 b#1'))
     expect(extensionSequence(network, open, plan, {}).platformIds).toEqual(sequenceOf('a#1 b#1 c#1 d#1 c#2 b#2 a#1'))
-    expect(extensionSequence(network, { id: 'empty', stNodes: [] }, plan, {}))
-      .toEqual({ newTerminusIds: [], platformIds: [] })
+    expect(extensionSequence(network, {
+id: 'empty',
+stNodes: []
+}, plan, {}))
+      .toEqual({
+newTerminusIds: [],
+platformIds: []
+})
   })
 })
 
@@ -66,10 +82,19 @@ describe('splice', () => {
   it('fails loudly when a chain station has no platform', () => {
     const spec: NetworkSpec = {
       ...straightLine,
-      stations: [...straightLine.stations, { at: point(4, 0), id: 'ghost', platforms: 0 }],
+      stations: [...straightLine.stations, {
+at: point(4, 0),
+id: 'ghost',
+platforms: 0
+}],
     }
     const plan: ExtendPlan = {
-      endpoints: [{ automaticStationIds: ['ghost'], fork: null, name: 'B', stationId: 'b' }],
+      endpoints: [{
+automaticStationIds: ['ghost'],
+fork: null,
+name: 'B',
+stationId: 'b'
+}],
       hasAction: true,
       lineStationIds: ['a', 'b'],
       routeId: 'route-1',

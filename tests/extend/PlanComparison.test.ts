@@ -9,7 +9,10 @@ import { forkAtC, forkWithLongBranch, planned, sequenceOf, straightLine } from '
 const withFork = (plan: ExtendPlan, change: (fork: Fork) => Fork): ExtendPlan => ({
   ...plan,
   endpoints: plan.endpoints.map((endpoint) =>
-    (endpoint.fork === null ? endpoint : { ...endpoint, fork: change(endpoint.fork) })),
+    (endpoint.fork === null ? endpoint : {
+...endpoint,
+fork: change(endpoint.fork)
+})),
 })
 
 describe('plansDiffer', () => {
@@ -21,7 +24,10 @@ describe('plansDiffer', () => {
   })
 
   it('is true when the closed sequence would change', () => {
-    const shorter = planned({ ...straightLine, links: straightLine.links?.slice(0, 2) }, sequenceOf('a#1 b#1 a#1'))
+    const shorter = planned({
+...straightLine,
+links: straightLine.links?.slice(0, 2)
+}, sequenceOf('a#1 b#1 a#1'))
     const { network, plan, route } = planned(straightLine, sequenceOf('a#1 b#1 a#1'))
     expect(plansDiffer(shorter.plan, plan, network, route, {})).toBe(true)
   })
@@ -34,15 +40,27 @@ describe('plansDiffer', () => {
 
   it('is true when a fork appears or disappears', () => {
     const { network, plan, route } = longBranch
-    const forkless = withFork(plan, (fork) => ({ ...fork, atStationId: 'elsewhere' }))
+    const forkless = withFork(plan, (fork) => ({
+...fork,
+atStationId: 'elsewhere'
+}))
     expect(plansDiffer(forkless, plan, network, route, {})).toBe(true)
-    const noFork = { ...plan, endpoints: plan.endpoints.map((endpoint) => ({ ...endpoint, fork: null })) }
+    const noFork = {
+...plan,
+endpoints: plan.endpoints.map((endpoint) => ({
+...endpoint,
+fork: null
+}))
+}
     expect(plansDiffer(noFork, plan, network, route, {})).toBe(true)
   })
 
   it('ignores the order of a fork\'s options', () => {
     const { network, plan, route } = longBranch
-    const reordered = withFork(plan, (fork) => ({ ...fork, options: [...fork.options].reverse() }))
+    const reordered = withFork(plan, (fork) => ({
+...fork,
+options: [...fork.options].reverse()
+}))
     expect(plansDiffer(reordered, plan, network, route, { c: 'e' })).toBe(false)
   })
 
@@ -51,11 +69,32 @@ describe('plansDiffer', () => {
     const twoForks: ExtendPlan = {
       ...plan,
       endpoints: [
-        { automaticStationIds: [], fork: { atName: 'X', atStationId: 'x', options: [] }, name: 'B', stationId: 'b' },
-        { automaticStationIds: [], fork: { atName: 'Y', atStationId: 'y', options: [] }, name: 'C', stationId: 'c' },
+        {
+automaticStationIds: [],
+fork: {
+atName: 'X',
+atStationId: 'x',
+options: []
+},
+name: 'B',
+stationId: 'b'
+},
+        {
+automaticStationIds: [],
+fork: {
+atName: 'Y',
+atStationId: 'y',
+options: []
+},
+name: 'C',
+stationId: 'c'
+},
       ],
     }
-    const swapped = { ...twoForks, endpoints: [...twoForks.endpoints].reverse() }
+    const swapped = {
+...twoForks,
+endpoints: [...twoForks.endpoints].reverse()
+}
     expect(plansDiffer(twoForks, swapped, network, route, {})).toBe(false)
   })
 })
@@ -63,7 +102,10 @@ describe('plansDiffer', () => {
 describe('reconcileChoices', () => {
   it('keeps only the choices whose fork still offers that terminus', () => {
     const { plan } = planned(forkWithLongBranch, sequenceOf('a#1 b#1 a#1'))
-    expect(reconcileChoices(plan, { c: 'f', x: 'y' })).toEqual({ c: 'f' })
+    expect(reconcileChoices(plan, {
+c: 'f',
+x: 'y'
+})).toEqual({ c: 'f' })
     expect(reconcileChoices(plan, { c: 'd' })).toEqual({})
     expect(reconcileChoices(planned(straightLine, sequenceOf('a#1 b#1 a#1')).plan, { c: 'd' })).toEqual({})
   })

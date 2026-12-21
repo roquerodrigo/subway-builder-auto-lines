@@ -36,7 +36,17 @@ describe('newLineSequence (§7.2)', () => {
     const sequence = sequenceOf(
       {
         links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }],
-        stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'b', platforms: 1 }, { at: point(2, 0), id: 'c' }],
+        stations: [{
+at: point(0, 0),
+id: 'a'
+}, {
+at: point(1, 0),
+id: 'b',
+platforms: 1
+}, {
+at: point(2, 0),
+id: 'c'
+}],
       },
       ['a', 'b', 'c'],
     )
@@ -49,7 +59,14 @@ describe('newLineSequence (§7.2)', () => {
 
   it('gives up when a station has no platform', () => {
     const spec: NetworkSpec = {
-      stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'z', platforms: 0 }],
+      stations: [{
+at: point(0, 0),
+id: 'a'
+}, {
+at: point(1, 0),
+id: 'z',
+platforms: 0
+}],
     }
     expect(sequenceOf(spec, ['a', 'z'])).toBeNull()
     expect(sequenceOf(spec, ['z', 'a'])).toBeNull()

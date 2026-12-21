@@ -4,7 +4,10 @@ import { point } from '../support/network'
 
 const link = (from: string, to: string): { between: readonly [string, string] } => ({ between: [from, to] })
 
-const station = (id: string, east: number, north: number): StationSpec => ({ at: point(east, north), id })
+const station = (id: string, east: number, north: number): StationSpec => ({
+at: point(east, north),
+id
+})
 
 export const N1: NetworkSpec = {
   links: [link('a', 'b'), link('b', 'c')],
@@ -54,7 +57,10 @@ export const N5 = fiveWith(station('d2', 4, 2))
 export const N6 = fiveWith(station('d2', 2.2, 1.5))
 
 export const N7: NetworkSpec = {
-  links: [link('a', 'b'), link('b', 'c'), { between: ['a', 'c'], shape: [point(1, 1.5)] }],
+  links: [link('a', 'b'), link('b', 'c'), {
+between: ['a', 'c'],
+shape: [point(1, 1.5)]
+}],
   stations: [station('a', 0, 0), station('b', 1, 0), station('c', 2, 0)],
 }
 

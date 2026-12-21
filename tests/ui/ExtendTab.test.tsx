@@ -126,7 +126,10 @@ describe('Extend tab', () => {
 
     const scansBefore = autoLines.growableLines.mock.calls.length
     await act(async () => {
-      pending.resolve({ kind: 'extended', yardNote: null })
+      pending.resolve({
+kind: 'extended',
+yardNote: null
+})
       await pending.promise
     })
     screen.getByText('Line extended')
@@ -137,13 +140,19 @@ describe('Extend tab', () => {
   })
 
   it('appends the yard note to a committed extension', async () => {
-    await extendWith({ kind: 'extended', yardNote: 'Line 1 has no yard — assign one in the line panel for its trains to run.' })
+    await extendWith({
+kind: 'extended',
+yardNote: 'Line 1 has no yard — assign one in the line panel for its trains to run.'
+})
     screen.getByText('Line extended. Line 1 has no yard — assign one in the line panel for its trains to run.')
   })
 
   it.each([
     [{ kind: 'nothing-to-add' } as const, 'Pick a branch at the fork.'],
-    [{ kind: 'refused', reason: 'edit-in-progress' } as const, 'Finish or discard your route or track edit first.'],
+    [{
+kind: 'refused',
+reason: 'edit-in-progress'
+} as const, 'Finish or discard your route or track edit first.'],
   ])('reports %o and clears the choices', async (outcome, status) => {
     const autoLines = cityWithForkedLine()
     autoLines.extendResult = () => Promise.resolve(outcome)
@@ -158,7 +167,10 @@ describe('Extend tab', () => {
 
   it('keeps the choices when a new terminus has no crossover', async () => {
     const autoLines = cityWithForkedLine()
-    autoLines.extendResult = () => Promise.resolve({ kind: 'no-turnaround', stationNames: ['D'] })
+    autoLines.extendResult = () => Promise.resolve({
+kind: 'no-turnaround',
+stationNames: ['D']
+})
     renderPanel(autoLines)
     choose(FORK_PROMPT, 'd')
     fireEvent.click(actionButton('Extend'))
@@ -172,7 +184,10 @@ describe('Extend tab', () => {
     autoLines.extendResult = () => {
       autoLines.extensions[1] = extensionView(LINE_ONE, ['a', 'b'], [endpoint('b', ['c'], [['e', 'f'], ['g']])])
 
-      return Promise.resolve({ kind: 'refused', reason: 'network-changed' })
+      return Promise.resolve({
+kind: 'refused',
+reason: 'network-changed'
+})
     }
     renderPanel(autoLines)
     choose(FORK_PROMPT, 'f')
@@ -184,7 +199,10 @@ describe('Extend tab', () => {
     autoLines.extendResult = () => {
       autoLines.extensions[1] = extensionView(LINE_ONE, ['a', 'b'], [endpoint('b', ['c'], [['g'], ['h']])])
 
-      return Promise.resolve({ kind: 'refused', reason: 'network-changed' })
+      return Promise.resolve({
+kind: 'refused',
+reason: 'network-changed'
+})
     }
     fireEvent.click(actionButton('Extend'))
     await waitFor(() => {
@@ -208,7 +226,10 @@ describe('Extend tab', () => {
     autoLines.extendResult = () => {
       autoLines.growable = [LINE_TWO]
 
-      return Promise.resolve({ kind: 'extended', yardNote: null })
+      return Promise.resolve({
+kind: 'extended',
+yardNote: null
+})
     }
     renderPanel(autoLines)
     fireEvent.click(actionButton('Extend'))
@@ -225,7 +246,10 @@ describe('Extend tab', () => {
     autoLines.extendResult = () => {
       autoLines.growable = []
 
-      return Promise.resolve({ kind: 'extended', yardNote: null })
+      return Promise.resolve({
+kind: 'extended',
+yardNote: null
+})
     }
     const { overlay } = renderPanel(autoLines)
     fireEvent.click(actionButton('Extend'))

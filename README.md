@@ -108,8 +108,8 @@ npm run play           # install-mod, then debug
 npm run package        # build the release assets into dist/release/
 npm test               # vitest run
 npm run test:coverage  # vitest + coverage (90% floor)
-npm run typecheck      # tsc --noEmit (strict)
-npm run lint           # eslint .
+npm run lint           # tsc (with tests/live), oxlint and prettier --check; fixes nothing
+npm run format         # apply the oxlint fixes and Prettier
 npm run test:live      # replay the scenario catalog in the running game (after npm run debug)
 ```
 

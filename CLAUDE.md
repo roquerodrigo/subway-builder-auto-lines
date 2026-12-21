@@ -13,12 +13,11 @@ how to read the bundle and drive the live game is in
 [`docs/inspecting-the-game.md`](docs/inspecting-the-game.md). Read the spec before
 touching code, and update it in the same change when behavior changes.
 
-**TypeScript version**: held on **6.0** — not 7. TS 7 (the native Go port) ships no JS
-compiler API, so typescript-eslint can't run against it; `.github/dependabot.yml` ignores
-`typescript >= 7`.
-
-**ESLint version**: held on **9** — `eslint-plugin-react` and `eslint-plugin-jsx-a11y` do
-not support ESLint 10 yet, so Dependabot ignores `eslint`/`@eslint/js >= 10`.
+**Lint and formatting** come from `@roquerodrigo/lint-config`: oxlint with the `base`, `react`
+and `vitest` presets (type-aware on TypeScript 7.1 through `tsrs`) and Prettier.
+`npm run lint` type-checks the project and `tests/live`, then runs oxlint and
+`prettier --check`, and fixes nothing; `npm run format` applies the fixes. `scripts/` has its
+own `tsconfig.json` so the type-aware rules know the Node types there.
 
 **Imports use the `@/*` alias for anything under `src/`**, never `../../`. Declared in
 `tsconfig.json` (`paths`), which esbuild reads; `vitest.config.ts` mirrors it in
@@ -78,5 +77,5 @@ bundle) and `SB_DEBUG_PORT` (CDP port, default `9222`).
   `docs/scenarios/`): after an intended change run `npx vitest run tests/scenarios -u` and
   review the diagram diff. `npm run test:live` replays the catalog in the running game (needs
   `npm run debug`; never runs in CI).
-  Run `npm run typecheck` and `npm run lint` before trusting a build — esbuild strips types
+  Run `npm run lint` before trusting a build — esbuild strips types
   without checking them.

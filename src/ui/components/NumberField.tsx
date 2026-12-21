@@ -30,10 +30,19 @@ export function NumberField(props: NumberFieldProps): JSX.Element {
   return (
     <label
       className={`text-sm${disabledClass(disabled)}`}
-      style={{ alignItems: 'center', display: 'flex', gap: 12, justifyContent: 'space-between' }}
+      style={{
+alignItems: 'center',
+display: 'flex',
+gap: 12,
+justifyContent: 'space-between'
+}}
     >
       <span>{label}</span>
-      <span style={{ alignItems: 'center', display: 'flex', gap: 8 }}>
+      <span style={{
+alignItems: 'center',
+display: 'flex',
+gap: 8
+}}>
         <input
           aria-label={label}
           className="bg-primary/5 border border-border rounded-md text-sm text-right"
@@ -47,7 +56,10 @@ export function NumberField(props: NumberFieldProps): JSX.Element {
             type(event.target.value)
           }}
           step={1}
-          style={{ padding: '4px 8px', width: 80 }}
+          style={{
+padding: '4px 8px',
+width: 80
+}}
           type="number"
           value={text}
         />

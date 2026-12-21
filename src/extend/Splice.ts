@@ -41,7 +41,11 @@ export function splice(
   const exitFrom = (fromPlatformId: string): string => (run.entries.length >= 2
     ? run.entries.at(-1) ?? entering
     : backPlatform(network, terminusId, entering, previousStation, fromPlatformId))
-  const steps = outboundSteps(network, { entering, exitFrom, terminusId }, chain)
+  const steps = outboundSteps(network, {
+entering,
+exitFrom,
+terminusId
+}, chain)
   const lastStep = steps.at(-1)
   if (lastStep === undefined) {
     return unchanged(openCycle)
@@ -95,7 +99,10 @@ function outboundSteps(network: TrackNetwork, from: SpliceStart, chain: readonly
     if (next === undefined) {
       throw new Error(`Station ${stationId} has no platform to extend the line to.`)
     }
-    steps.push({ platformId: next, stationId })
+    steps.push({
+platformId: next,
+stationId
+})
     platformId = next
   }
 
@@ -131,5 +138,8 @@ function terminusRun(
 }
 
 function unchanged(openCycle: readonly string[]): SpliceResult {
-  return { newTerminusId: null, platformIds: [...openCycle] }
+  return {
+newTerminusId: null,
+platformIds: [...openCycle]
+}
 }

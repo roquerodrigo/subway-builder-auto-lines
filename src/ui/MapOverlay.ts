@@ -34,8 +34,14 @@ const GLOW_OPACITY_SPAN = 0.45
 const PULSE_PERIOD_MS = 1800
 const LINE_FILTER = ['==', ['geometry-type'], 'LineString']
 const POINT_FILTER = ['==', ['geometry-type'], 'Point']
-const EMPTY_COLLECTION = { features: [], type: 'FeatureCollection' }
-const ROUND_LINE_LAYOUT = { 'line-cap': 'round', 'line-join': 'round' }
+const EMPTY_COLLECTION = {
+features: [],
+type: 'FeatureCollection'
+}
+const ROUND_LINE_LAYOUT = {
+'line-cap': 'round',
+'line-join': 'round'
+}
 
 export class MapOverlay implements PreviewOverlay {
   private pending: MapDrawing | null = null
@@ -85,7 +91,10 @@ export class MapOverlay implements PreviewOverlay {
 
           return
         }
-        map.addSource(PREVIEW_SOURCE_ID, { data, type: 'geojson' })
+        map.addSource(PREVIEW_SOURCE_ID, {
+data,
+type: 'geojson'
+})
       } else {
         source.setData(data)
       }
@@ -166,7 +175,11 @@ function ensureLayers(map: GlMap, color: string): void {
       filter: LINE_FILTER,
       id: LINE_LAYER_ID,
       layout: ROUND_LINE_LAYOUT,
-      paint: { 'line-color': color, 'line-opacity': 0.95, 'line-width': LINE_WIDTH },
+      paint: {
+'line-color': color,
+'line-opacity': 0.95,
+'line-width': LINE_WIDTH
+},
       source: PREVIEW_SOURCE_ID,
       type: 'line',
     })
@@ -195,12 +208,25 @@ function ensureLayers(map: GlMap, color: string): void {
 function featureCollection(drawing: MapDrawing): unknown {
   const lines = drawing.lines
     .filter((line) => line.length >= 2)
-    .map((line) => ({ geometry: { coordinates: line, type: 'LineString' }, properties: {}, type: 'Feature' }))
+    .map((line) => ({
+geometry: {
+coordinates: line,
+type: 'LineString'
+},
+properties: {},
+type: 'Feature'
+}))
   const stations = drawing.stations.map((station) => ({
-    geometry: { coordinates: station, type: 'Point' },
+    geometry: {
+coordinates: station,
+type: 'Point'
+},
     properties: {},
     type: 'Feature',
   }))
 
-  return { features: [...lines, ...stations], type: 'FeatureCollection' }
+  return {
+features: [...lines, ...stations],
+type: 'FeatureCollection'
+}
 }

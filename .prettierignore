@@ -1,0 +1,10 @@
+# Build output, debug logs and coverage.
+dist/
+logs/
+coverage/
+package-lock.json
+# Written by Release Autopilot.
+CHANGELOG.md
+# Delivered verbatim by repository-governance.
+.github/workflows/auto-assign.yml
+.github/workflows/commit-lint.yml

@@ -31,7 +31,10 @@ export class ServiceActions {
       .filter((note) => note !== null)
     this.ordering.sortLines()
 
-    return { lineCount: realLineIds.length, yardNotes }
+    return {
+lineCount: realLineIds.length,
+yardNotes
+}
   }
 
   private applyLineServiceOrThrow(routeId: string, service: LineService): LineServiceOutcome {
@@ -49,6 +52,9 @@ export class ServiceActions {
     const { yardNote } = this.provisioner.provision(routeId)
     this.ordering.sortLines()
 
-    return { kind: 'applied', yardNote }
+    return {
+kind: 'applied',
+yardNote
+}
   }
 }

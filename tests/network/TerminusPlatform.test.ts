@@ -53,7 +53,11 @@ function expressTerminus(): GameState {
       name: id.toUpperCase(),
       stNodeIds: Object.keys(PLATFORMS).filter((platformId) => platformId.startsWith(`${id}#`)),
     })),
-    stNodes: Object.entries(PLATFORMS).map(([id, center]) => ({ center, id, trackIds: [] })),
+    stNodes: Object.entries(PLATFORMS).map(([id, center]) => ({
+center,
+id,
+trackIds: []
+})),
     trackGraph,
     tracks: [],
   }

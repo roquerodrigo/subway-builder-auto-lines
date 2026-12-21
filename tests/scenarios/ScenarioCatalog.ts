@@ -96,7 +96,11 @@ export const NEW_LINE_SCENARIOS: readonly NewLineScenario[] = [
     expected: {
       base: ['a', 'b', 'c'],
       choices: { c: 'e' },
-      forks: [{ at: 'c', end: 'end', options: [['d'], ['e']] }],
+      forks: [{
+at: 'c',
+end: 'end',
+options: [['d'], ['e']]
+}],
       groupLabels: ['A ↔ C'],
       path: ['a', 'b', 'c', 'e'],
       sequence: ['a', 'b', 'c', 'e', 'c', 'b', 'a'],
@@ -111,10 +115,21 @@ export const NEW_LINE_SCENARIOS: readonly NewLineScenario[] = [
     description: 'A corridor with a fork at both ends (H). Each end is resolved on its own; the start branch is reversed.',
     expected: {
       base: ['b', 'x', 'y', 'c'],
-      choices: { b: 'f', c: 'd' },
+      choices: {
+b: 'f',
+c: 'd'
+},
       forks: [
-        { at: 'b', end: 'start', options: [['f'], ['g']] },
-        { at: 'c', end: 'end', options: [['d'], ['e']] },
+        {
+at: 'b',
+end: 'start',
+options: [['f'], ['g']]
+},
+        {
+at: 'c',
+end: 'end',
+options: [['d'], ['e']]
+},
       ],
       groupLabels: ['B ↔ C'],
       path: ['f', 'b', 'x', 'y', 'c', 'd'],
@@ -140,7 +155,11 @@ export const NEW_LINE_SCENARIOS: readonly NewLineScenario[] = [
     expected: {
       base: ['a', 'b', 'c'],
       choices: { c: 'f' },
-      forks: [{ at: 'c', end: 'end', options: [['d'], ['e'], ['f']] }],
+      forks: [{
+at: 'c',
+end: 'end',
+options: [['d'], ['e'], ['f']]
+}],
       groupLabels: ['A ↔ C'],
       path: ['a', 'b', 'c', 'f'],
       sequence: ['a', 'b', 'c', 'f', 'c', 'b', 'a'],
@@ -164,7 +183,11 @@ export const NEW_LINE_SCENARIOS: readonly NewLineScenario[] = [
     expected: {
       base: ['a', 'b', 'c'],
       choices: { c: 'h' },
-      forks: [{ at: 'c', end: 'end', options: [['e'], ['d', 'g'], ['d', 'h']] }],
+      forks: [{
+at: 'c',
+end: 'end',
+options: [['e'], ['d', 'g'], ['d', 'h']]
+}],
       groupLabels: ['A ↔ C'],
       path: ['a', 'b', 'c', 'd', 'h'],
       sequence: ['a', 'b', 'c', 'd', 'h', 'd', 'c', 'b', 'a'],
@@ -227,7 +250,11 @@ export const NEW_LINE_SCENARIOS: readonly NewLineScenario[] = [
       'A branch that leaves the junction on the same side the corridor arrives from would make the line double back: it is dropped, and the remaining single branch is folded in.',
     expected: {
       base: ['f', 'b', 'x', 'y', 'c'],
-      forks: [{ at: 'c', end: 'end', options: [['d'], ['e']] }],
+      forks: [{
+at: 'c',
+end: 'end',
+options: [['d'], ['e']]
+}],
       groupLabels: ['F ↔ C'],
       path: ['f', 'b', 'x', 'y', 'c'],
       sequence: ['f', 'b', 'x', 'y', 'c', 'y', 'x', 'b', 'f'],
@@ -320,8 +347,16 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     description: 'A short line in the middle of a corridor grows at both ends at once.',
     expected: {
       endpoints: [
-        { automatic: ['a'], fork: null, station: 'b' },
-        { automatic: ['d'], fork: null, station: 'c' },
+        {
+automatic: ['a'],
+fork: null,
+station: 'b'
+},
+        {
+automatic: ['d'],
+fork: null,
+station: 'c'
+},
       ],
       line: ['b', 'c'],
       sequence: ['b', 'a', 'b', 'c', 'd', 'c', 'b'],
@@ -336,7 +371,14 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     description: 'The line ends where the tracks split in two (Y): the player picks the branch.',
     expected: {
       choices: { c: 'e' },
-      endpoints: [{ automatic: [], fork: { at: 'c', options: [['d'], ['e']] }, station: 'c' }],
+      endpoints: [{
+automatic: [],
+fork: {
+at: 'c',
+options: [['d'], ['e']]
+},
+station: 'c'
+}],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'b', 'c', 'e', 'c', 'b', 'a'],
     },
@@ -355,7 +397,14 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
   {
     description: 'The automatic stations up to a fork are added even when the player does not extend past the fork.',
     expected: {
-      endpoints: [{ automatic: ['c'], fork: { at: 'c', options: [['d'], ['e']] }, station: 'b' }],
+      endpoints: [{
+automatic: ['c'],
+fork: {
+at: 'c',
+options: [['d'], ['e']]
+},
+station: 'b'
+}],
       line: ['a', 'b'],
       sequence: ['a', 'b', 'c', 'b', 'a'],
     },
@@ -369,7 +418,14 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     description: 'Three branches past the terminus, one of them through an intermediate station.',
     expected: {
       choices: { c: 'g' },
-      endpoints: [{ automatic: [], fork: { at: 'c', options: [['e'], ['f'], ['d', 'g']] }, station: 'c' }],
+      endpoints: [{
+automatic: [],
+fork: {
+at: 'c',
+options: [['e'], ['f'], ['d', 'g']]
+},
+station: 'c'
+}],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'b', 'c', 'd', 'g', 'd', 'c', 'b', 'a'],
     },
@@ -391,14 +447,21 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     description:
       'A line covering half of a ring grows around it from its first terminus until one station before the other terminus: the next hop would fold the line onto itself, so the ring is never closed.',
     expected: {
-      endpoints: [{ automatic: ['f', 'e'], fork: null, station: 'a' }],
+      endpoints: [{
+automatic: ['f', 'e'],
+fork: null,
+station: 'a'
+}],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'f', 'e', 'f', 'a', 'b', 'c', 'b', 'a'],
     },
     id: 'extend-around-a-ring',
     kind: 'extend',
     links: [...chain('a', 'b', 'c', 'd', 'e', 'f'), link('f', 'a')],
-    stations: hexagon().map((spec) => (['a', 'b', 'c'].includes(spec.id) ? { ...spec, ...served } : spec)),
+    stations: hexagon().map((spec) => (['a', 'b', 'c'].includes(spec.id) ? {
+...spec,
+...served
+} : spec)),
     title: 'Around a ring',
   },
   {
@@ -417,7 +480,11 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
   {
     description: 'Stations already served by another line are absorbed like any other (transfer stations).',
     expected: {
-      endpoints: [{ automatic: ['c', 'd', 'e'], fork: null, station: 'b' }],
+      endpoints: [{
+automatic: ['c', 'd', 'e'],
+fork: null,
+station: 'b'
+}],
       line: ['a', 'b'],
       sequence: ['a', 'b', 'c', 'd', 'e', 'd', 'c', 'b', 'a'],
     },
@@ -466,7 +533,11 @@ export const EXTEND_SCENARIOS: readonly ExtendScenario[] = [
     description:
       'The line passes B without stopping and the corridor goes on past C: B is filled in and the far end grows to D in one go.',
     expected: {
-      endpoints: [{ automatic: ['d'], fork: null, station: 'c' }],
+      endpoints: [{
+automatic: ['d'],
+fork: null,
+station: 'c'
+}],
       line: ['a', 'b', 'c'],
       sequence: ['a', 'b', 'c', 'd', 'c', 'b', 'a'],
       skipped: ['b'],

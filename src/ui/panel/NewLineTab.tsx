@@ -68,10 +68,16 @@ export function NewLineTab(props: TabProps): JSX.Element {
     const firstGroup = groups[0]
     if (firstGroup === undefined) {
       if (state.selection !== null) {
-        dispatch({ selection: null, type: 'auto-select' })
+        dispatch({
+selection: null,
+type: 'auto-select'
+})
       }
     } else if (selectedGroup === null) {
-      dispatch({ selection: firstGroup.key, type: 'auto-select' })
+      dispatch({
+selection: firstGroup.key,
+type: 'auto-select'
+})
     }
   })
 
@@ -79,7 +85,10 @@ export function NewLineTab(props: TabProps): JSX.Element {
     if (selectedGroup === null) {
       return
     }
-    dispatch({ status: 'Creating…', type: 'start' })
+    dispatch({
+status: 'Creating…',
+type: 'start'
+})
     await waitForPaint()
     let status: string
     let created = false
@@ -93,7 +102,11 @@ export function NewLineTab(props: TabProps): JSX.Element {
     } catch (error) {
       status = errorStatus(error)
     }
-    dispatch({ created, status, type: 'create-finished' })
+    dispatch({
+created,
+status,
+type: 'create-finished'
+})
   }
 
   const action = state.showingSuccess
@@ -116,15 +129,28 @@ export function NewLineTab(props: TabProps): JSX.Element {
         busy={state.busy}
         choices={choices}
         color={color}
-        groupOptions={groups.map((group) => ({ label: group.label, value: group.key }))}
+        groupOptions={groups.map((group) => ({
+label: group.label,
+value: group.key
+}))}
         onChangeColor={() => {
-          dispatch({ color: nextColor(color), type: 'change-color' })
+          dispatch({
+color: nextColor(color),
+type: 'change-color'
+})
         }}
         onChooseBranch={(junctionId, branchKey) => {
-          dispatch({ branchKey, junctionId, type: 'choose-branch' })
+          dispatch({
+branchKey,
+junctionId,
+type: 'choose-branch'
+})
         }}
         onSelectGroup={(selection) => {
-          dispatch({ selection, type: 'select' })
+          dispatch({
+selection,
+type: 'select'
+})
         }}
         path={path}
         selection={state.selection}
@@ -154,7 +180,14 @@ function ChangeColorButton({ color, disabled, onClick }: ChangeColorButtonProps)
     >
       <span
         data-testid="color-swatch"
-        style={{ background: color, border: SWATCH_BORDER, borderRadius: 3, display: 'inline-block', height: 14, width: 14 }}
+        style={{
+background: color,
+border: SWATCH_BORDER,
+borderRadius: 3,
+display: 'inline-block',
+height: 14,
+width: 14
+}}
       />
       Change color
     </button>
@@ -164,14 +197,25 @@ function ChangeColorButton({ color, disabled, onClick }: ChangeColorButtonProps)
 function NewLineContent(props: NewLineContentProps): JSX.Element {
   if (props.showingSuccess) {
     return (
-      <div style={{ alignItems: 'center', display: 'flex', flex: 1, justifyContent: 'center', textAlign: 'center' }}>
+      <div style={{
+alignItems: 'center',
+display: 'flex',
+flex: 1,
+justifyContent: 'center',
+textAlign: 'center'
+}}>
         <span className="font-semibold">Line created successfully!</span>
       </div>
     )
   }
   if (props.busy) {
     return (
-      <div style={{ alignItems: 'center', display: 'flex', flex: 1, justifyContent: 'center' }}>
+      <div style={{
+alignItems: 'center',
+display: 'flex',
+flex: 1,
+justifyContent: 'center'
+}}>
         <Spinner label="Creating line…" />
       </div>
     )
@@ -200,7 +244,11 @@ function NewLinePreview(props: NewLinePreviewProps): JSX.Element {
   if (path.length < 2) {
     return <EmptyState>Could not form a line.</EmptyState>
   }
-  const items = path.map((stationId, index) => ({ isAddition: true, name: names[index] ?? '?', stationId }))
+  const items = path.map((stationId, index) => ({
+isAddition: true,
+name: names[index] ?? '?',
+stationId
+}))
 
   return (
     <Fragment>
@@ -212,7 +260,10 @@ function NewLinePreview(props: NewLinePreviewProps): JSX.Element {
           onChange={(branchKey) => {
             onChooseBranch(fork.atStationId, branchKey)
           }}
-          options={fork.options.map((option) => ({ label: option.name, value: option.key }))}
+          options={fork.options.map((option) => ({
+label: option.name,
+value: option.key
+}))}
           prompt={`Continue from ${fork.atName} to:`}
           value={choices[fork.atStationId]}
         />

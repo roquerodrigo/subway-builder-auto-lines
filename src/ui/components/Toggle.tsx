@@ -17,7 +17,13 @@ export function Toggle({ checked, disabled, label, onChange }: ToggleProps): JSX
   return (
     <div
       className="bg-primary/5 border border-border rounded-md text-sm"
-      style={{ alignItems: 'center', display: 'flex', gap: 12, justifyContent: 'space-between', padding: '8px 12px' }}
+      style={{
+alignItems: 'center',
+display: 'flex',
+gap: 12,
+justifyContent: 'space-between',
+padding: '8px 12px'
+}}
     >
       <span className="font-semibold">{label}</span>
       <button

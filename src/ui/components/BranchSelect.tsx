@@ -16,12 +16,22 @@ export interface BranchSelectProps {
 export function BranchSelect(props: BranchSelectProps): JSX.Element {
   const { disabled, noBranchLabel, onChange, options, prompt, value } = props
   const branchOptions = [
-    { label: noBranchLabel, value: '' },
-    ...options.map((option) => ({ label: `→ ${option.label}`, value: option.value })),
+    {
+label: noBranchLabel,
+value: ''
+},
+    ...options.map((option) => ({
+label: `→ ${option.label}`,
+value: option.value
+})),
   ]
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div style={{
+display: 'flex',
+flexDirection: 'column',
+gap: 4
+}}>
       <div className="text-xs" style={{ color: FORK_PROMPT_COLOR }}>
         {prompt}
       </div>

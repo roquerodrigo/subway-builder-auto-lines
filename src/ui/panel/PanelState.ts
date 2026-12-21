@@ -48,7 +48,12 @@ export const INITIAL_PANEL_STATE: PanelState = {
 export function panelReducer(state: PanelState, action: PanelAction): PanelState {
   switch (action.type) {
     case 'action-finished':
-      return { ...state, generation: state.generation + 1, serviceDraft: null, status: action.status }
+      return {
+...state,
+generation: state.generation + 1,
+serviceDraft: null,
+status: action.status
+}
     case 'auto-select':
       return {
         ...state,
@@ -56,13 +61,27 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
         selection: action.selection,
       }
     case 'change-color':
-      return { ...state, colorOverride: action.color }
+      return {
+...state,
+colorOverride: action.color
+}
     case 'choose-branch':
-      return { ...state, branchChoices: withChoice(state.branchChoices, action.junctionId, action.branchKey) }
+      return {
+...state,
+branchChoices: withChoice(state.branchChoices, action.junctionId, action.branchKey)
+}
     case 'choose-fork':
-      return { ...state, forkChoices: withChoice(state.forkChoices, action.stationId, action.terminusId) }
+      return {
+...state,
+forkChoices: withChoice(state.forkChoices, action.stationId, action.terminusId)
+}
     case 'create-another':
-      return { ...state, generation: state.generation + 1, selection: null, showingSuccess: false }
+      return {
+...state,
+generation: state.generation + 1,
+selection: null,
+showingSuccess: false
+}
     case 'create-finished':
       return {
         ...state,
@@ -74,7 +93,10 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
         status: action.status,
       }
     case 'edit-service':
-      return { ...state, serviceDraft: action.service }
+      return {
+...state,
+serviceDraft: action.service
+}
     case 'extend-finished':
       return {
         ...state,
@@ -84,15 +106,26 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
         status: action.status,
       }
     case 'reload':
-      return { ...clearedChoices(state), generation: state.generation + 1 }
+      return {
+...clearedChoices(state),
+generation: state.generation + 1
+}
     case 'select':
       return selectionChanged(state, action.selection)
     case 'start':
-      return { ...state, busy: true, status: action.status }
+      return {
+...state,
+busy: true,
+status: action.status
+}
     case 'switch-tab':
       return action.tab === state.tab
         ? state
-        : { ...clearedChoices(state), selection: null, tab: action.tab }
+        : {
+...clearedChoices(state),
+selection: null,
+tab: action.tab
+}
   }
 }
 
@@ -111,12 +144,29 @@ function clearedChoices(state: PanelState): PanelState {
 function selectionChanged(state: PanelState, selection: string): PanelState {
   switch (state.tab) {
     case 'extend':
-      return { ...state, forkChoices: {}, selection, status: '' }
+      return {
+...state,
+forkChoices: {},
+selection,
+status: ''
+}
     case 'new-line':
-      return { ...state, branchChoices: {}, colorOverride: null, selection, showingSuccess: false, status: '' }
+      return {
+...state,
+branchChoices: {},
+colorOverride: null,
+selection,
+showingSuccess: false,
+status: ''
+}
     case 'per-line':
     case 'settings':
-      return { ...state, selection, serviceDraft: null, status: '' }
+      return {
+...state,
+selection,
+serviceDraft: null,
+status: ''
+}
   }
 }
 

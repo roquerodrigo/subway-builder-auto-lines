@@ -20,7 +20,10 @@ export function planCorridor(network: TrackNetwork, stationIds: readonly string[
   let path = longestCorridor(stationIds, adjacency)
   const forks: NewLineFork[] = []
   if (path.length < 2) {
-    return { forks, path }
+    return {
+forks,
+path
+}
   }
   for (const end of CORRIDOR_ENDS) {
     const options = branchOptions(network, path, end, neighborsOf)
@@ -29,11 +32,19 @@ export function planCorridor(network: TrackNetwork, stationIds: readonly string[
       path = attachBranch(path, end, onlyOption.stationIds)
     } else if (options.length >= 2) {
       const junction = junctionOf(path, end)
-      forks.push({ atName: network.index.name(junction), atStationId: junction, end, options })
+      forks.push({
+atName: network.index.name(junction),
+atStationId: junction,
+end,
+options
+})
     }
   }
 
-  return { forks, path }
+  return {
+forks,
+path
+}
 }
 
 function branchOptions(
@@ -51,7 +62,11 @@ function branchOptions(
   return leafPaths(junction, neighborsOf, new Set(path), folds).map((stationIds) => {
     const leaf = stationIds.at(-1) as string
 
-    return { key: leaf, name: network.index.name(leaf), stationIds }
+    return {
+key: leaf,
+name: network.index.name(leaf),
+stationIds
+}
   })
 }
 

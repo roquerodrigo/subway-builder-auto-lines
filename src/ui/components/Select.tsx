@@ -23,7 +23,11 @@ export function Select({ disabled, label, onChange, options, value }: SelectProp
       onChange={(event) => {
         onChange(event.target.value)
       }}
-      style={{ cursor: disabled ? 'default' : 'pointer', padding: '8px 12px', width: '100%' }}
+      style={{
+cursor: disabled ? 'default' : 'pointer',
+padding: '8px 12px',
+width: '100%'
+}}
       value={value}
     >
       {options.map((option) => (

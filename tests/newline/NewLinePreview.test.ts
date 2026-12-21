@@ -31,8 +31,20 @@ describe('newLineDrawing', () => {
 
   it('skips what has no geometry', () => {
     const { network } = networkOf({
-      stations: [{ at: point(0, 0), id: 'y', platforms: 0 }, { at: point(1, 0), id: 'z', platforms: 0 }],
+      stations: [{
+at: point(0, 0),
+id: 'y',
+platforms: 0
+}, {
+at: point(1, 0),
+id: 'z',
+platforms: 0
+}],
     })
-    expect(newLineDrawing(network, ['y', 'z'], '#ff6200')).toEqual({ color: '#ff6200', lines: [], stations: [] })
+    expect(newLineDrawing(network, ['y', 'z'], '#ff6200')).toEqual({
+color: '#ff6200',
+lines: [],
+stations: []
+})
   })
 })

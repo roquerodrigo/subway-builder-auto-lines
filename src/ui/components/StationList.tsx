@@ -25,7 +25,11 @@ interface StationRowProps {
 
 export function StationList({ color, items, variant }: StationListProps): JSX.Element {
   return (
-    <ul aria-label="Stations" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+    <ul aria-label="Stations" style={{
+listStyle: 'none',
+margin: 0,
+padding: 0
+}}>
       {items.map((item, index) => (
         <StationRow
           color={color}
@@ -46,16 +50,37 @@ function railSegments(isFirst: boolean, isLast: boolean): readonly RailSegment[]
   }
   if (isFirst) {
     return [
-      { className: 'w-1 h-full', visible: false },
-      { className: 'w-1 h-full', visible: true },
-      { className: 'w-1 h-full', visible: true },
+      {
+className: 'w-1 h-full',
+visible: false
+},
+      {
+className: 'w-1 h-full',
+visible: true
+},
+      {
+className: 'w-1 h-full',
+visible: true
+},
     ]
   }
   if (isLast) {
-    return [{ className: 'w-1 h-2.5 flex-none', visible: true }, { className: 'w-1 h-full', visible: false }]
+    return [{
+className: 'w-1 h-2.5 flex-none',
+visible: true
+}, {
+className: 'w-1 h-full',
+visible: false
+}]
   }
 
-  return [{ className: 'w-1 h-full', visible: true }, { className: 'w-1 h-full', visible: true }]
+  return [{
+className: 'w-1 h-full',
+visible: true
+}, {
+className: 'w-1 h-full',
+visible: true
+}]
 }
 
 function StationRow({ color, isFirst, isLast, item, variant }: StationRowProps): JSX.Element {
@@ -89,7 +114,11 @@ function StationRow({ color, isFirst, isLast, item, variant }: StationRowProps):
           <p className={muted ? 'pt-0.5 font-mta font-bold text-muted-foreground' : 'pt-0.5 font-mta font-bold'}>
             {item.name}
             {item.isAddition && variant === 'extension'
-              ? <span style={{ color, fontSize: 9, marginLeft: 6 }}>New</span>
+              ? <span style={{
+color,
+fontSize: 9,
+marginLeft: 6
+}}>New</span>
               : null}
           </p>
         </div>

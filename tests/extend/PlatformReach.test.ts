@@ -50,7 +50,11 @@ function sharedJunction(extraTracks: readonly (readonly [string, string])[] = []
       name: id.toUpperCase(),
       stNodeIds: Object.keys(PLATFORMS).filter((platformId) => platformId.startsWith(`${id}#`)),
     })),
-    stNodes: Object.entries(PLATFORMS).map(([id, center]) => ({ center, id, trackIds: [] })),
+    stNodes: Object.entries(PLATFORMS).map(([id, center]) => ({
+center,
+id,
+trackIds: []
+})),
     trackGraph,
     tracks: [],
   }
@@ -78,7 +82,12 @@ describe('planExtension through a station another line shares', () => {
     const state = sharedJunction()
     const network = networkSnapshot(state)
     const plan = planExtension(state, network, routeOver(state, ['x#1', 'b#1', 'x#1']))
-    expect(plan.endpoints).toEqual([{ automaticStationIds: ['j', 'p'], fork: null, name: 'B', stationId: 'b' }])
+    expect(plan.endpoints).toEqual([{
+automaticStationIds: ['j', 'p'],
+fork: null,
+name: 'B',
+stationId: 'b'
+}])
   })
 })
 
@@ -88,6 +97,11 @@ describe('planExtension beside a parallel line', () => {
     const network = networkSnapshot(state)
     expect([...network.neighbors('p').keys()]).toContain('x')
     const plan = planExtension(state, network, routeOver(state, ['x#1', 'b#1', 'x#1']))
-    expect(plan.endpoints).toEqual([{ automaticStationIds: ['j', 'p'], fork: null, name: 'B', stationId: 'b' }])
+    expect(plan.endpoints).toEqual([{
+automaticStationIds: ['j', 'p'],
+fork: null,
+name: 'B',
+stationId: 'b'
+}])
   })
 })

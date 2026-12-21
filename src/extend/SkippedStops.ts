@@ -38,7 +38,10 @@ export function skippedStops(network: TrackNetwork, route: Route): readonly Skip
       }
     }
     if (passed.size > 0) {
-      skipped.push({ fromPosition: position, platformIds: [...passed.values()] })
+      skipped.push({
+fromPosition: position,
+platformIds: [...passed.values()]
+})
     }
   }
 

@@ -36,7 +36,10 @@ export function SettingsTab({ autoLines, dispatch, reloadSettings, settingsState
     } catch (error) {
       status = errorStatus(error)
     }
-    dispatch({ status, type: 'action-finished' })
+    dispatch({
+status,
+type: 'action-finished'
+})
   }
 
   const action = {
@@ -70,18 +73,29 @@ export function SettingsTab({ autoLines, dispatch, reloadSettings, settingsState
 function SettingsControls({ busy, onReset, onSave, settings }: SettingsControlsProps): JSX.Element {
   const fieldsDisabled = busy || !settings.autoTrains
   const saveService = (service: LineService): void => {
-    onSave({ ...settings, carsPerTrain: service.carsPerTrain, headwayMinutes: service.headwayMinutes })
+    onSave({
+...settings,
+carsPerTrain: service.carsPerTrain,
+headwayMinutes: service.headwayMinutes
+})
   }
   const resetDisabled = busy || isDefaultSettings(settings)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{
+display: 'flex',
+flexDirection: 'column',
+gap: 12
+}}>
       <Toggle
         checked={settings.autoTrains}
         disabled={busy}
         label="Auto trains"
         onChange={(autoTrains) => {
-          onSave({ ...settings, autoTrains })
+          onSave({
+...settings,
+autoTrains
+})
         }}
       />
       <Note>{settings.autoTrains ? AUTO_TRAINS_ON : AUTO_TRAINS_OFF}</Note>
@@ -90,7 +104,10 @@ function SettingsControls({ busy, onReset, onSave, settings }: SettingsControlsP
         disabled={busy}
         label="Sort lines by name"
         onChange={(sortLinesByName) => {
-          onSave({ ...settings, sortLinesByName })
+          onSave({
+...settings,
+sortLinesByName
+})
         }}
       />
       <Note>{settings.sortLinesByName ? SORT_ON : SORT_OFF}</Note>
@@ -104,7 +121,11 @@ function SettingsControls({ busy, onReset, onSave, settings }: SettingsControlsP
         className={`bg-primary/10 rounded-md text-sm font-semibold${disabledClass(resetDisabled)}`}
         disabled={resetDisabled}
         onClick={onReset}
-        style={{ cursor: resetDisabled ? 'default' : 'pointer', padding: '8px 0', width: '100%' }}
+        style={{
+cursor: resetDisabled ? 'default' : 'pointer',
+padding: '8px 0',
+width: '100%'
+}}
         type="button"
       >
         Reset to defaults

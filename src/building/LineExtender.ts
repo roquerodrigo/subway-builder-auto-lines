@@ -28,7 +28,10 @@ export class LineExtender {
     const { store } = this.dependencies
     const state = store.state()
     if (hasEditInProgress(state)) {
-      return { kind: 'refused', reason: 'edit-in-progress' }
+      return {
+kind: 'refused',
+reason: 'edit-in-progress'
+}
     }
     const route = findRoute(state, routeId)
     if (route === undefined) {
@@ -37,7 +40,10 @@ export class LineExtender {
     const network = snapshotNetwork(this.dependencies, state)
     const current = planExtension(state, network, route)
     if (plansDiffer(shown, current, network, route, choices)) {
-      return { kind: 'refused', reason: 'network-changed' }
+      return {
+kind: 'refused',
+reason: 'network-changed'
+}
     }
     const growsAtAnEnd = current.endpoints.some((endpoint) => chainOf(endpoint, choices).length > 0)
     if (!growsAtAnEnd && current.skippedStationIds.length === 0) {
@@ -58,6 +64,9 @@ export class LineExtender {
     const { yardNote } = this.dependencies.provisioner.provision(routeId)
     this.dependencies.ordering.sortLines()
 
-    return { kind: 'extended', yardNote }
+    return {
+kind: 'extended',
+yardNote
+}
   }
 }

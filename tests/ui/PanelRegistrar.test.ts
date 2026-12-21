@@ -49,11 +49,19 @@ function setup(hooks?: SubwayBuilderHooks): {
   render: () => null
 } {
   const addFloatingPanel = vi.fn<(config: FloatingPanelConfig) => void>()
-  const api: SubwayBuilderApi = { hooks, ui: { addFloatingPanel } }
+  const api: SubwayBuilderApi = {
+hooks,
+ui: { addFloatingPanel }
+}
   const geometry = new PanelGeometry()
   const render = (): null => null
 
-  return { addFloatingPanel, geometry, registrar: new PanelRegistrar(api, render, geometry), render }
+  return {
+addFloatingPanel,
+geometry,
+registrar: new PanelRegistrar(api, render, geometry),
+render
+}
 }
 
 describe('PanelRegistrar', () => {
@@ -105,7 +113,12 @@ describe('PanelRegistrar', () => {
   it('subscribes once and forwards each hook to the extra listeners', () => {
     const { fire, hooks } = fakeHooks()
     const { registrar } = setup(hooks)
-    const listeners = { onCityLoad: vi.fn(), onGameEnd: vi.fn(), onGameInit: vi.fn(), onGameLoaded: vi.fn() }
+    const listeners = {
+onCityLoad: vi.fn(),
+onGameEnd: vi.fn(),
+onGameInit: vi.fn(),
+onGameLoaded: vi.fn()
+}
     registrar.subscribeToLifecycle(listeners)
     registrar.subscribeToLifecycle(listeners)
 

@@ -10,7 +10,13 @@ export function Spinner({ label }: SpinnerProps): JSX.Element {
   return (
     <div
       role="status"
-      style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center' }}
+      style={{
+alignItems: 'center',
+display: 'flex',
+flexDirection: 'column',
+gap: 12,
+justifyContent: 'center'
+}}
     >
       <style>{`@keyframes ${SPIN_ANIMATION} { to { transform: rotate(360deg); } }`}</style>
       <span

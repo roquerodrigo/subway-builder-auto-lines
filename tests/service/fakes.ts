@@ -109,7 +109,10 @@ export class FakeStore {
   }
 
   patch(changes: Partial<GameState>): void {
-    this.current = { ...this.current, ...changes }
+    this.current = {
+...this.current,
+...changes
+}
   }
 
   route(id: string): Route | undefined {
@@ -141,7 +144,10 @@ export function lookupOf(types: Readonly<Record<string, TrainType | undefined>>)
 }
 
 export function ready(settings: ServiceSettings): SettingsState {
-  return { settings, status: 'ready' }
+  return {
+settings,
+status: 'ready'
+}
 }
 
 export function route(spec: RouteSpec): Route {
@@ -153,7 +159,10 @@ export function route(spec: RouteSpec): Route {
     fullName: spec.fullName,
     id: spec.id,
     stComboTimings: spec.cycle === undefined ? [] : [{ departureTime: 0 }, { departureTime: spec.cycle }],
-    stNodes: platforms.map((id) => ({ center: [0, 0], id })),
+    stNodes: platforms.map((id) => ({
+center: [0, 0],
+id
+})),
     tempParentId: spec.tempParentId,
     timetableSchedule: spec.timetableSchedule,
     trainSchedule: spec.trainSchedule,
@@ -164,9 +173,17 @@ export function route(spec: RouteSpec): Route {
 }
 
 export function settingsWith(changes: Partial<ServiceSettings>): ServiceSettings {
-  return { ...DEFAULT_SERVICE_SETTINGS, ...changes }
+  return {
+...DEFAULT_SERVICE_SETTINGS,
+...changes
+}
 }
 
 export function station(id: string, platformIds: readonly string[], maxCars?: number): Station {
-  return { id, maxCars, name: id.toUpperCase(), stNodeIds: platformIds }
+  return {
+id,
+maxCars,
+name: id.toUpperCase(),
+stNodeIds: platformIds
+}
 }

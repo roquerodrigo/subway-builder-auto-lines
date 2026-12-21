@@ -80,9 +80,30 @@ describe('MapOverlay', () => {
     expect(map.addSource).toHaveBeenCalledWith(PREVIEW_SOURCE_ID, {
       data: {
         features: [
-          { geometry: { coordinates: [[0, 0], [1, 1]], type: 'LineString' }, properties: {}, type: 'Feature' },
-          { geometry: { coordinates: [0, 0], type: 'Point' }, properties: {}, type: 'Feature' },
-          { geometry: { coordinates: [1, 1], type: 'Point' }, properties: {}, type: 'Feature' },
+          {
+geometry: {
+coordinates: [[0, 0], [1, 1]],
+type: 'LineString'
+},
+properties: {},
+type: 'Feature'
+},
+          {
+geometry: {
+coordinates: [0, 0],
+type: 'Point'
+},
+properties: {},
+type: 'Feature'
+},
+          {
+geometry: {
+coordinates: [1, 1],
+type: 'Point'
+},
+properties: {},
+type: 'Feature'
+},
         ],
         type: 'FeatureCollection',
       },
@@ -95,15 +116,30 @@ describe('MapOverlay', () => {
     ])
     expect(map.layers.get(GLOW_LAYER_ID)).toMatchObject({
       filter: ['==', ['geometry-type'], 'LineString'],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-blur': 8, 'line-color': '#d70000' },
+      layout: {
+'line-cap': 'round',
+'line-join': 'round'
+},
+      paint: {
+'line-blur': 8,
+'line-color': '#d70000'
+},
     })
     expect(map.layers.get(LINE_LAYER_ID)).toMatchObject({
-      paint: { 'line-color': '#d70000', 'line-opacity': 0.95, 'line-width': 4.5 },
+      paint: {
+'line-color': '#d70000',
+'line-opacity': 0.95,
+'line-width': 4.5
+},
     })
     expect(map.layers.get(DOTS_LAYER_ID)).toMatchObject({
       filter: ['==', ['geometry-type'], 'Point'],
-      paint: { 'circle-color': '#d70000', 'circle-radius': 5, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },
+      paint: {
+'circle-color': '#d70000',
+'circle-radius': 5,
+'circle-stroke-color': '#ffffff',
+'circle-stroke-width': 2
+},
     })
 
     map.paints.length = 0
@@ -122,7 +158,10 @@ describe('MapOverlay', () => {
     overlay.show(DRAWING)
     map.paints.length = 0
 
-    overlay.show({ ...DRAWING, color: '#028800' })
+    overlay.show({
+...DRAWING,
+color: '#028800'
+})
     expect(map.addSource).toHaveBeenCalledTimes(1)
     expect(map.addLayer).toHaveBeenCalledTimes(3)
     expect(map.setData).toHaveBeenCalledTimes(1)
@@ -198,7 +237,10 @@ describe('MapOverlay', () => {
     overlay.show(DRAWING)
     overlay.clear()
 
-    expect(map.setData).toHaveBeenLastCalledWith({ features: [], type: 'FeatureCollection' })
+    expect(map.setData).toHaveBeenLastCalledWith({
+features: [],
+type: 'FeatureCollection'
+})
     expect(frames.size).toBe(0)
 
     map.styleLoaded = false

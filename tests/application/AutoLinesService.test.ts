@@ -17,18 +17,47 @@ function forkedState(): GameState {
   const state = buildNetwork({
     links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }, { between: ['b', 'd'] }, { between: ['x', 'y'] }],
     stations: [
-      { at: point(0, 0), id: 'a', routeIds: ['route-1'] },
-      { at: point(1, 0), id: 'b', routeIds: ['route-1'] },
-      { at: point(2, 1), id: 'c' },
-      { at: point(2, -1), id: 'd' },
-      { at: point(5, 5), id: 'x' },
-      { at: point(6, 5), id: 'y' },
+      {
+at: point(0, 0),
+id: 'a',
+routeIds: ['route-1']
+},
+      {
+at: point(1, 0),
+id: 'b',
+routeIds: ['route-1']
+},
+      {
+at: point(2, 1),
+id: 'c'
+},
+      {
+at: point(2, -1),
+id: 'd'
+},
+      {
+at: point(5, 5),
+id: 'x'
+},
+      {
+at: point(6, 5),
+id: 'y'
+},
     ],
   })
-  const line = { ...routeOver(state, ['a#1', 'b#1', 'a#1']), bullet: '1' }
-  const temp = { ...routeOver(state, ['a#1', 'a#1'], 'temp'), tempParentId: 'route-1' }
+  const line = {
+...routeOver(state, ['a#1', 'b#1', 'a#1']),
+bullet: '1'
+}
+  const temp = {
+...routeOver(state, ['a#1', 'a#1'], 'temp'),
+tempParentId: 'route-1'
+}
 
-  return { ...state, routes: [line, temp] }
+  return {
+...state,
+routes: [line, temp]
+}
 }
 
 function service(state: GameState, settingsStatus: 'loading' | 'ready' = 'ready') {
@@ -39,30 +68,58 @@ function service(state: GameState, settingsStatus: 'loading' | 'ready' = 'ready'
   const subscribe = vi.fn(() => () => undefined)
   const sortLines = vi.fn()
   const applyLineService = vi.fn(() => ({ kind: 'failed' as const }))
-  const applyToAllLines = vi.fn(() => ({ lineCount: 0, yardNotes: [] }))
+  const applyToAllLines = vi.fn(() => ({
+lineCount: 0,
+yardNotes: []
+}))
   const settingsState = settingsStatus === 'ready'
-    ? { settings: DEFAULT_SERVICE_SETTINGS, status: 'ready' as const }
+    ? {
+settings: DEFAULT_SERVICE_SETTINGS,
+status: 'ready' as const
+}
     : { status: 'loading' as const }
   const autoLines = new AutoLinesService({
-    actions: { applyLineService, applyToAllLines } as unknown as ServiceActions,
+    actions: {
+applyLineService,
+applyToAllLines
+} as unknown as ServiceActions,
     api: undefined,
     coordinatePrecision: () => undefined,
     creator: { create } as unknown as LineCreator,
     extender: { extend } as unknown as LineExtender,
     palette: new LineColorPalette(),
     random: () => 0,
-    settings: { current: () => settingsState, reset, save, subscribe } as unknown as SessionSettingsRepository,
+    settings: {
+current: () => settingsState,
+reset,
+save,
+subscribe
+} as unknown as SessionSettingsRepository,
     sorter: { sortLines } as unknown as LineSorter,
     store: { state: () => state },
   })
 
-  return { applyLineService, applyToAllLines, autoLines, create, extend, reset, save, sortLines, subscribe }
+  return {
+applyLineService,
+applyToAllLines,
+autoLines,
+create,
+extend,
+reset,
+save,
+sortLines,
+subscribe
+}
 }
 
 describe('AutoLinesService', () => {
   it('lists real lines with their label and color', () => {
     const { autoLines } = service(forkedState())
-    expect(autoLines.allLines()).toEqual([{ color: DEFAULT_LINE_COLOR, id: 'route-1', label: 'Line 1' }])
+    expect(autoLines.allLines()).toEqual([{
+color: DEFAULT_LINE_COLOR,
+id: 'route-1',
+label: 'Line 1'
+}])
     expect(autoLines.hasAnyLine()).toBe(true)
     expect(autoLines.growableLines().map((line) => line.id)).toEqual(['route-1'])
   })
@@ -90,10 +147,19 @@ describe('AutoLinesService', () => {
     expect(view?.stationNames({})).toEqual(['X', 'Y'])
     expect(view?.drawing({}, '#fff')?.color).toBe('#fff')
     await autoLines.createLine(group?.key ?? '', {}, '#fff')
-    expect(create).toHaveBeenCalledWith({ corridor: view?.corridor, groupKey: group?.key }, {}, '#fff')
+    expect(create).toHaveBeenCalledWith({
+corridor: view?.corridor,
+groupKey: group?.key
+}, {}, '#fff')
     expect(autoLines.newLine('missing')).toBeNull()
     await autoLines.createLine('missing', {}, '#fff')
-    expect(create).toHaveBeenLastCalledWith({ corridor: { forks: [], path: [] }, groupKey: 'missing' }, {}, '#fff')
+    expect(create).toHaveBeenLastCalledWith({
+corridor: {
+forks: [],
+path: []
+},
+groupKey: 'missing'
+}, {}, '#fff')
   })
 
   it('saves and resets settings, then sorts', () => {

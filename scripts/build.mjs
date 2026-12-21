@@ -16,22 +16,22 @@ import { fileURLToPath } from "node:url";
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const options = {
-  entryPoints: [path.join(projectRoot, "src", "main.tsx")],
-  outfile: path.join(projectRoot, "dist", "index.js"),
-  // Pointed at explicitly so the `@/*` paths resolve from wherever this is run.
-  tsconfig: path.join(projectRoot, "tsconfig.json"),
+  banner: { js: "//# sourceURL=auto-lines" }, // readable frames for CDP runtime errors
   bundle: true,
+  charset: "utf8", // keep pt-BR accents as literals
+  entryPoints: [path.join(projectRoot, "src", "main.tsx")],
   format: "iife", // erases top-level import/export → safe to eval as a classic script over CDP
-  platform: "browser",
-  target: "es2022",
   jsx: "transform",
   jsxFactory: "h",
   jsxFragment: "Fragment",
-  minify: false,
-  sourcemap: false,
-  charset: "utf8", // keep pt-BR accents as literals
   legalComments: "none",
-  banner: { js: "//# sourceURL=auto-lines" }, // readable frames for CDP runtime errors
+  minify: false,
+  outfile: path.join(projectRoot, "dist", "index.js"),
+  platform: "browser",
+  sourcemap: false,
+  target: "es2022",
+  // Pointed at explicitly so the `@/*` paths resolve from wherever this is run.
+  tsconfig: path.join(projectRoot, "tsconfig.json"),
 };
 
 const watch = process.argv.includes("--watch");

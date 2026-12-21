@@ -55,7 +55,10 @@ describe('Settings tab', () => {
     const { autoLines } = renderSettingsTab()
 
     fireEvent.click(toggle('Auto trains'))
-    expect(autoLines.saveSettings).toHaveBeenLastCalledWith({ ...DEFAULT_SERVICE_SETTINGS, autoTrains: false })
+    expect(autoLines.saveSettings).toHaveBeenLastCalledWith({
+...DEFAULT_SERVICE_SETTINGS,
+autoTrains: false
+})
     screen.getByText(AUTO_TRAINS_OFF)
     expect(field('Cars per train').disabled).toBe(true)
     expect(field('Night').disabled).toBe(true)
@@ -71,7 +74,10 @@ describe('Settings tab', () => {
     expect(autoLines.saveSettings).toHaveBeenLastCalledWith({
       ...DEFAULT_SERVICE_SETTINGS,
       carsPerTrain: 12,
-      headwayMinutes: { ...DEFAULT_SERVICE_SETTINGS.headwayMinutes, offPeak: 45 },
+      headwayMinutes: {
+...DEFAULT_SERVICE_SETTINGS.headwayMinutes,
+offPeak: 45
+},
       sortLinesByName: false,
     })
   })
@@ -81,7 +87,10 @@ describe('Settings tab', () => {
     autoLines.settingsState = {
       settings: {
         ...DEFAULT_SERVICE_SETTINGS,
-        serviceByRoute: { 1: { carsPerTrain: 3, headwayMinutes: DEFAULT_SERVICE_SETTINGS.headwayMinutes } },
+        serviceByRoute: { 1: {
+carsPerTrain: 3,
+headwayMinutes: DEFAULT_SERVICE_SETTINGS.headwayMinutes
+} },
       },
       status: 'ready',
     }
@@ -102,7 +111,10 @@ describe('Settings tab', () => {
     ],
   ])('applies to every line (%i lines)', (lineCount, yardNotes, status) => {
     const autoLines = cityWithLines()
-    autoLines.applyAllOutcome = { lineCount, yardNotes }
+    autoLines.applyAllOutcome = {
+lineCount,
+yardNotes
+}
     renderSettingsTab(autoLines)
     const scansBefore = autoLines.hasAnyLine.mock.calls.length
 
@@ -139,7 +151,10 @@ describe('Settings tab', () => {
     expect(autoLines.listenerCount).toBe(1)
 
     act(() => {
-      autoLines.setSettings({ ...DEFAULT_SERVICE_SETTINGS, sortLinesByName: false })
+      autoLines.setSettings({
+...DEFAULT_SERVICE_SETTINGS,
+sortLinesByName: false
+})
     })
     expect(isPresent('Loading this save\'s settings…')).toBe(false)
     expect(toggle('Sort lines by name').getAttribute('aria-checked')).toBe('false')

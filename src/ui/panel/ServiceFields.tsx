@@ -10,10 +10,22 @@ import { NumberField } from '@/ui/components/NumberField'
 import { Fragment, h } from '@/ui/react'
 
 const HEADWAY_PERIODS: readonly { readonly label: string, readonly period: keyof HeadwayMinutes }[] = [
-  { label: 'Peak', period: 'peak' },
-  { label: 'Midday', period: 'midday' },
-  { label: 'Off-peak', period: 'offPeak' },
-  { label: 'Night', period: 'night' },
+  {
+label: 'Peak',
+period: 'peak'
+},
+  {
+label: 'Midday',
+period: 'midday'
+},
+  {
+label: 'Off-peak',
+period: 'offPeak'
+},
+  {
+label: 'Night',
+period: 'night'
+},
 ]
 
 export interface ServiceFieldProps {
@@ -30,7 +42,10 @@ export function CarsPerTrainField({ disabled, onChange, service }: ServiceFieldP
       maximum={MAX_CARS_PER_TRAIN}
       minimum={MIN_CARS_PER_TRAIN}
       onChange={(carsPerTrain) => {
-        onChange({ ...service, carsPerTrain })
+        onChange({
+...service,
+carsPerTrain
+})
       }}
       value={service.carsPerTrain}
     />
@@ -48,7 +63,13 @@ export function HeadwayFields({ disabled, onChange, service }: ServiceFieldProps
           maximum={MAX_HEADWAY_MINUTES}
           minimum={MIN_HEADWAY_MINUTES}
           onChange={(minutes) => {
-            onChange({ ...service, headwayMinutes: { ...service.headwayMinutes, [period]: minutes } })
+            onChange({
+...service,
+headwayMinutes: {
+...service.headwayMinutes,
+[period]: minutes
+}
+})
           }}
           suffix="min"
           value={service.headwayMinutes[period]}

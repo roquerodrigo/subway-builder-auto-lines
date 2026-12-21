@@ -32,10 +32,16 @@ export function PerLineTab({ autoLines, dispatch, reloadSettings, settingsState,
     const firstLine = lines[0]
     if (firstLine === undefined) {
       if (state.selection !== null) {
-        dispatch({ selection: null, type: 'auto-select' })
+        dispatch({
+selection: null,
+type: 'auto-select'
+})
       }
     } else if (selectedLine === null) {
-      dispatch({ selection: firstLine.id, type: 'auto-select' })
+      dispatch({
+selection: firstLine.id,
+type: 'auto-select'
+})
     }
   })
 
@@ -54,7 +60,10 @@ export function PerLineTab({ autoLines, dispatch, reloadSettings, settingsState,
       status = errorStatus(error)
     }
     reloadSettings()
-    dispatch({ status, type: 'action-finished' })
+    dispatch({
+status,
+type: 'action-finished'
+})
   }
 
   const action = {
@@ -78,10 +87,16 @@ export function PerLineTab({ autoLines, dispatch, reloadSettings, settingsState,
               draft={draft}
               lines={lines}
               onEdit={(service) => {
-                dispatch({ service, type: 'edit-service' })
+                dispatch({
+service,
+type: 'edit-service'
+})
               }}
               onSelect={(selection) => {
-                dispatch({ selection, type: 'select' })
+                dispatch({
+selection,
+type: 'select'
+})
               }}
               ownService={selectedLine !== null && settings.serviceByRoute[selectedLine.id] !== undefined}
               running={selectedLine === null ? null : autoLines.runningService(selectedLine.id)}
@@ -106,7 +121,10 @@ function PerLineContent(props: PerLineContentProps): JSX.Element {
         disabled={busy}
         label="Line"
         onChange={onSelect}
-        options={lines.map((line) => ({ label: line.label, value: line.id }))}
+        options={lines.map((line) => ({
+label: line.label,
+value: line.id
+}))}
         value={selection ?? ''}
       />
       {configured === null

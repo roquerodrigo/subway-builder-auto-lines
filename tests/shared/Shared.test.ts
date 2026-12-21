@@ -30,7 +30,11 @@ describe('shared helpers', () => {
 
   it('reads the store fresh', () => {
     let calls = 0
-    const store = new GameStore({ getState: () => ({ money: ++calls, ownedTrainCount: 0, tracks: [] }) })
+    const store = new GameStore({ getState: () => ({
+money: ++calls,
+ownedTrainCount: 0,
+tracks: []
+}) })
     expect(store.state().money).toBe(1)
     expect(store.state().money).toBe(2)
   })

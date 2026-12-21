@@ -23,7 +23,10 @@ interface ExtensionPreviewProps {
 
 export function ExtendTab({ autoLines, dispatch, notify, overlay, settingsState, state }: TabProps): JSX.Element {
   const scan = useRecomputedOn(
-    () => ({ cityHasLines: autoLines.hasAnyLine(), lines: autoLines.growableLines() }),
+    () => ({
+cityHasLines: autoLines.hasAnyLine(),
+lines: autoLines.growableLines()
+}),
     [state.generation],
   )
   const selectedLine = scan.lines.find((line) => line.id === state.selection) ?? null
@@ -39,10 +42,16 @@ export function ExtendTab({ autoLines, dispatch, notify, overlay, settingsState,
     const firstLine = scan.lines[0]
     if (firstLine === undefined) {
       if (state.selection !== null) {
-        dispatch({ selection: null, type: 'auto-select' })
+        dispatch({
+selection: null,
+type: 'auto-select'
+})
       }
     } else if (selectedLine === null) {
-      dispatch({ selection: firstLine.id, type: 'auto-select' })
+      dispatch({
+selection: firstLine.id,
+type: 'auto-select'
+})
     }
   })
 
@@ -50,7 +59,10 @@ export function ExtendTab({ autoLines, dispatch, notify, overlay, settingsState,
     if (view === null) {
       return
     }
-    dispatch({ status: 'Applying…', type: 'start' })
+    dispatch({
+status: 'Applying…',
+type: 'start'
+})
     let status: string
     let keepForkChoices = false
     try {
@@ -64,7 +76,11 @@ export function ExtendTab({ autoLines, dispatch, notify, overlay, settingsState,
     } catch (error) {
       status = errorStatus(error)
     }
-    dispatch({ keepForkChoices, status, type: 'extend-finished' })
+    dispatch({
+keepForkChoices,
+status,
+type: 'extend-finished'
+})
   }
 
   const action = {
@@ -83,9 +99,15 @@ export function ExtendTab({ autoLines, dispatch, notify, overlay, settingsState,
                 disabled={state.busy}
                 label="Line to extend"
                 onChange={(selection) => {
-                  dispatch({ selection, type: 'select' })
+                  dispatch({
+selection,
+type: 'select'
+})
                 }}
-                options={scan.lines.map((line) => ({ label: line.label, value: line.id }))}
+                options={scan.lines.map((line) => ({
+label: line.label,
+value: line.id
+}))}
                 value={state.selection ?? ''}
               />
               {view === null
@@ -111,9 +133,16 @@ function ExtensionPreview({ busy, choices, dispatch, view }: ExtensionPreviewPro
               key={stationId}
               noBranchLabel="— Don't extend —"
               onChange={(terminusId) => {
-                dispatch({ stationId, terminusId, type: 'choose-fork' })
+                dispatch({
+stationId,
+terminusId,
+type: 'choose-fork'
+})
               }}
-              options={fork.options.map((option) => ({ label: option.terminusName, value: option.terminusId }))}
+              options={fork.options.map((option) => ({
+label: option.terminusName,
+value: option.terminusId
+}))}
               prompt={`Fork after ${fork.atName}:`}
               value={choices[stationId]}
             />

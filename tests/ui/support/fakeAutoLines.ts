@@ -23,14 +23,26 @@ import { DEFAULT_SERVICE_SETTINGS } from '@/service/ServiceSettings'
 export class FakeAutoLines implements AutoLines {
   lines: readonly LineSummary[] = []
   readonly allLines = vi.fn((): readonly LineSummary[] => this.lines)
-  applyAllOutcome: ApplyAllOutcome = { lineCount: 2, yardNotes: [] }
-  lineServiceOutcome: LineServiceOutcome = { kind: 'applied', yardNote: null }
+  applyAllOutcome: ApplyAllOutcome = {
+lineCount: 2,
+yardNotes: []
+}
+  lineServiceOutcome: LineServiceOutcome = {
+kind: 'applied',
+yardNote: null
+}
   readonly applyLineService = vi.fn<AutoLines['applyLineService']>(() => this.lineServiceOutcome)
   readonly applyToAllLines = vi.fn((): ApplyAllOutcome => this.applyAllOutcome)
-  createResult: () => Promise<CreateOutcome> = () => Promise.resolve({ kind: 'created', yardNote: null })
+  createResult: () => Promise<CreateOutcome> = () => Promise.resolve({
+kind: 'created',
+yardNote: null
+})
   readonly createLine = vi.fn<AutoLines['createLine']>(() => this.createResult())
 
-  extendResult: () => Promise<ExtendOutcome> = () => Promise.resolve({ kind: 'extended', yardNote: null })
+  extendResult: () => Promise<ExtendOutcome> = () => Promise.resolve({
+kind: 'extended',
+yardNote: null
+})
   readonly extendLine = vi.fn<AutoLines['extendLine']>(() => this.extendResult())
 
   extensions: Partial<Record<string, ExtensionView>> = {}
@@ -52,7 +64,10 @@ export class FakeAutoLines implements AutoLines {
     this.setSettings(next)
   })
 
-  settingsState: SettingsState = { settings: DEFAULT_SERVICE_SETTINGS, status: 'ready' }
+  settingsState: SettingsState = {
+settings: DEFAULT_SERVICE_SETTINGS,
+status: 'ready'
+}
   readonly settings = vi.fn((): SettingsState => this.settingsState)
   private readonly listeners = new Set<() => void>()
 
@@ -76,7 +91,10 @@ export class FakeAutoLines implements AutoLines {
   }
 
   setSettings(settings: ServiceSettings): void {
-    this.publishSettings({ settings, status: 'ready' })
+    this.publishSettings({
+settings,
+status: 'ready'
+})
   }
 }
 
@@ -145,15 +163,27 @@ export function extensionView(
       const additions = endpoints.flatMap((planEndpoint) => chainOf(planEndpoint, choices))
 
       return [
-        ...lineStationIds.map((stationId) => ({ isAddition: false, name: stationName(stationId), stationId })),
-        ...additions.map((stationId) => ({ isAddition: true, name: stationName(stationId), stationId })),
+        ...lineStationIds.map((stationId) => ({
+isAddition: false,
+name: stationName(stationId),
+stationId
+})),
+        ...additions.map((stationId) => ({
+isAddition: true,
+name: stationName(stationId),
+stationId
+})),
       ]
     }),
   }
 }
 
 export function line(id: string, label = `Line ${id}`, color = '#d70000'): LineSummary {
-  return { color, id, label }
+  return {
+color,
+id,
+label
+}
 }
 
 export function newLineView(group: OrphanGroup, corridor: NewLineCorridor, initialColor = '#028800'): NewLineView {

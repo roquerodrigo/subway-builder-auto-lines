@@ -32,7 +32,10 @@ export class StationIndex {
     }
     for (const station of state.stations ?? []) {
       const freePlatformIds = (station.stNodeIds ?? []).filter((platformId) => !reservedPlatformIds.has(platformId))
-      stationById.set(station.id, reservedPlatformIds.size === 0 ? station : { ...station, stNodeIds: freePlatformIds })
+      stationById.set(station.id, reservedPlatformIds.size === 0 ? station : {
+...station,
+stNodeIds: freePlatformIds
+})
       for (const platformId of freePlatformIds) {
         stationOfPlatform.set(platformId, station.id)
       }

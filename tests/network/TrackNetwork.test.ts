@@ -10,9 +10,18 @@ import { buildNetwork, networkOf, point } from '../support/network'
 const STRAIGHT = {
   links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }] as const,
   stations: [
-    { at: point(0, 0), id: 'a' },
-    { at: point(1, 0), id: 'b' },
-    { at: point(2, 0), id: 'c' },
+    {
+at: point(0, 0),
+id: 'a'
+},
+    {
+at: point(1, 0),
+id: 'b'
+},
+    {
+at: point(2, 0),
+id: 'c'
+},
   ],
 }
 
@@ -25,8 +34,17 @@ describe('TrackNetwork', () => {
 
   it('follows edges only in their stored direction', () => {
     const { network } = networkOf({
-      links: [{ between: ['a', 'b'], oneWay: true }],
-      stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'b' }],
+      links: [{
+between: ['a', 'b'],
+oneWay: true
+}],
+      stations: [{
+at: point(0, 0),
+id: 'a'
+}, {
+at: point(1, 0),
+id: 'b'
+}],
     })
     expect(network.forward('a#1', 'b')).toBe('b#1')
     expect(network.forward('b#1', 'a')).toBeUndefined()
@@ -40,15 +58,30 @@ describe('TrackNetwork', () => {
 
   it('threads rail geometry through junction vertices and joins segments once', () => {
     const { network } = networkOf({
-      links: [{ between: ['a', 'b'], junctions: [point(0.5, 0.5)] }],
-      stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'b' }],
+      links: [{
+between: ['a', 'b'],
+junctions: [point(0.5, 0.5)]
+}],
+      stations: [{
+at: point(0, 0),
+id: 'a'
+}, {
+at: point(1, 0),
+id: 'b'
+}],
     })
     expect(network.rail('a', 'b')).toHaveLength(3)
     expect(network.railPath(['a', 'b'])).toHaveLength(3)
   })
 
   it('falls back to a straight hop between stations without a rail', () => {
-    const { network } = networkOf({ stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'b' }] })
+    const { network } = networkOf({ stations: [{
+at: point(0, 0),
+id: 'a'
+}, {
+at: point(1, 0),
+id: 'b'
+}] })
     expect(network.rail('a', 'b')).toBeNull()
     expect(network.railPath(['a', 'b'])).toHaveLength(2)
     expect(network.railPath(['a', 'ghost'])).toEqual([])
@@ -56,8 +89,20 @@ describe('TrackNetwork', () => {
 
   it('treats a bowed chord as a detour and drops it from direct neighbors', () => {
     const { network } = networkOf({
-      links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }, { between: ['a', 'c'], shape: [point(1, 1.5)] }],
-      stations: [{ at: point(0, 0), id: 'a' }, { at: point(1, 0), id: 'b' }, { at: point(2, 0), id: 'c' }],
+      links: [{ between: ['a', 'b'] }, { between: ['b', 'c'] }, {
+between: ['a', 'c'],
+shape: [point(1, 1.5)]
+}],
+      stations: [{
+at: point(0, 0),
+id: 'a'
+}, {
+at: point(1, 0),
+id: 'b'
+}, {
+at: point(2, 0),
+id: 'c'
+}],
     })
     expect(network.isDetour('a', 'c')).toBe(true)
     expect(network.isDetour('a', 'b')).toBe(false)
@@ -68,10 +113,22 @@ describe('TrackNetwork', () => {
     const { network } = networkOf({
       links: [{ between: ['b', 'a'] }, { between: ['b', 'f'] }, { between: ['b', 'h'] }],
       stations: [
-        { at: point(1, 0), id: 'b' },
-        { at: point(2, 0), id: 'a' },
-        { at: point(0, 1), id: 'f' },
-        { at: point(1.5, 1), id: 'h' },
+        {
+at: point(1, 0),
+id: 'b'
+},
+        {
+at: point(2, 0),
+id: 'a'
+},
+        {
+at: point(0, 1),
+id: 'f'
+},
+        {
+at: point(1.5, 1),
+id: 'h'
+},
       ],
     })
     expect(network.bendsBack('b', 'a', 'h')).toBe(true)
@@ -81,7 +138,10 @@ describe('TrackNetwork', () => {
   })
 
   it('reads nothing without a track graph', () => {
-    const state: GameState = { ...buildNetwork(STRAIGHT), trackGraph: undefined }
+    const state: GameState = {
+...buildNetwork(STRAIGHT),
+trackGraph: undefined
+}
     const network = networkSnapshot(state)
     expect(network.adjacentPlatforms('a#1')).toEqual([])
     expect(network.rail('a', 'b')).toBeNull()

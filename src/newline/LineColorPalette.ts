@@ -4,31 +4,106 @@ export interface LineColor {
 }
 
 export const LINE_COLORS: readonly LineColor[] = [
-  { hex: '#2f6fe4', name: 'Blue' },
-  { hex: '#028800', name: 'Green' },
-  { hex: '#d70000', name: 'Red' },
-  { hex: '#ffce03', name: 'Yellow' },
-  { hex: '#b600ff', name: 'Purple' },
-  { hex: '#ff6200', name: 'Orange' },
-  { hex: '#ae093f', name: 'Ruby' },
-  { hex: '#06acc6', name: 'Turquoise' },
-  { hex: '#00c946', name: 'Emerald' },
-  { hex: '#ff9171', name: 'Coral' },
-  { hex: '#009f7d', name: 'Jade' },
-  { hex: '#8d9bb2', name: 'Silver' },
-  { hex: '#b99600', name: 'Gold' },
-  { hex: '#72b9ff', name: 'Sky' },
-  { hex: '#ff4ab1', name: 'Pink' },
-  { hex: '#9a6900', name: 'Bronze' },
-  { hex: '#98ff00', name: 'Lime' },
-  { hex: '#ff28fd', name: 'Magenta' },
-  { hex: '#b0a5ff', name: 'Lilac' },
-  { hex: '#963f1f', name: 'Brown' },
-  { hex: '#829126', name: 'Olive' },
-  { hex: '#00fecf', name: 'Aqua' },
-  { hex: '#ffa530', name: 'Amber' },
-  { hex: '#ff3465', name: 'Rose' },
-  { hex: '#91318f', name: 'Plum' },
+  {
+hex: '#2f6fe4',
+name: 'Blue'
+},
+  {
+hex: '#028800',
+name: 'Green'
+},
+  {
+hex: '#d70000',
+name: 'Red'
+},
+  {
+hex: '#ffce03',
+name: 'Yellow'
+},
+  {
+hex: '#b600ff',
+name: 'Purple'
+},
+  {
+hex: '#ff6200',
+name: 'Orange'
+},
+  {
+hex: '#ae093f',
+name: 'Ruby'
+},
+  {
+hex: '#06acc6',
+name: 'Turquoise'
+},
+  {
+hex: '#00c946',
+name: 'Emerald'
+},
+  {
+hex: '#ff9171',
+name: 'Coral'
+},
+  {
+hex: '#009f7d',
+name: 'Jade'
+},
+  {
+hex: '#8d9bb2',
+name: 'Silver'
+},
+  {
+hex: '#b99600',
+name: 'Gold'
+},
+  {
+hex: '#72b9ff',
+name: 'Sky'
+},
+  {
+hex: '#ff4ab1',
+name: 'Pink'
+},
+  {
+hex: '#9a6900',
+name: 'Bronze'
+},
+  {
+hex: '#98ff00',
+name: 'Lime'
+},
+  {
+hex: '#ff28fd',
+name: 'Magenta'
+},
+  {
+hex: '#b0a5ff',
+name: 'Lilac'
+},
+  {
+hex: '#963f1f',
+name: 'Brown'
+},
+  {
+hex: '#829126',
+name: 'Olive'
+},
+  {
+hex: '#00fecf',
+name: 'Aqua'
+},
+  {
+hex: '#ffa530',
+name: 'Amber'
+},
+  {
+hex: '#ff3465',
+name: 'Rose'
+},
+  {
+hex: '#91318f',
+name: 'Plum'
+},
 ]
 
 export class LineColorPalette {

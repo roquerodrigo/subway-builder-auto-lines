@@ -32,13 +32,21 @@ export function forkOf(index: StationIndex, stationId: string, branches: readonl
   const options = branches.flatMap((stationIds): ForkOption[] => {
     const terminusId = stationIds.at(-1)
 
-    return terminusId === undefined ? [] : [{ stationIds, terminusId, terminusName: index.name(terminusId) }]
+    return terminusId === undefined ? [] : [{
+stationIds,
+terminusId,
+terminusName: index.name(terminusId)
+}]
   })
   if (options.length === 0) {
     return null
   }
 
-  return { atName: index.name(stationId), atStationId: stationId, options }
+  return {
+atName: index.name(stationId),
+atStationId: stationId,
+options
+}
 }
 
 function foldsBack(

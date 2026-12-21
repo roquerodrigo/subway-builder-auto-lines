@@ -16,7 +16,10 @@ function renderNumberField(value = 10, onChange = vi.fn()): ReturnType<typeof re
     <NumberField disabled={false} label="Cars per train" maximum={15} minimum={1} onChange={onChange} value={value} />,
   )
 
-  return { ...view, onChange }
+  return {
+...view,
+onChange
+}
 }
 
 describe('NumberField', () => {
@@ -87,9 +90,21 @@ describe('Toggle', () => {
 
 describe('StationList', () => {
   const items = [
-    { isAddition: true, name: 'Far', stationId: 'f' },
-    { isAddition: false, name: 'Old', stationId: 'o' },
-    { isAddition: true, name: 'Near', stationId: 'n' },
+    {
+isAddition: true,
+name: 'Far',
+stationId: 'f'
+},
+    {
+isAddition: false,
+name: 'Old',
+stationId: 'o'
+},
+    {
+isAddition: true,
+name: 'Near',
+stationId: 'n'
+},
   ]
 
   it('follows the game\'s route list: a rail behind full end dots and ringed middle dots', () => {
@@ -122,7 +137,10 @@ describe('StationList', () => {
   })
 
   it('shows a new line in full, with no tag', () => {
-    render(<StationList color="#028800" items={[items[0]!, { ...items[1]!, isAddition: false }, items[2]!]} variant="new-line" />)
+    render(<StationList color="#028800" items={[items[0]!, {
+...items[1]!,
+isAddition: false
+}, items[2]!]} variant="new-line" />)
 
     expect(screen.queryByText('New')).toBeNull()
     expect(screen.getByText('Old').className).toBe('pt-0.5 font-mta font-bold')

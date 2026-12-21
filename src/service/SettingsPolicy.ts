@@ -27,7 +27,10 @@ export function keepingRoutes(settings: ServiceSettings, routeIds: Iterable<stri
     Object.entries(settings.serviceByRoute).filter(([routeId]) => kept.has(routeId)),
   )
 
-  return { ...settings, serviceByRoute }
+  return {
+...settings,
+serviceByRoute
+}
 }
 
 export function sameService(first: LineService, second: LineService): boolean {
@@ -77,7 +80,10 @@ export function withRouteService(settings: ServiceSettings, routeId: string, ser
     serviceByRoute[routeId] = sanitized
   }
 
-  return { ...settings, serviceByRoute }
+  return {
+...settings,
+serviceByRoute
+}
 }
 
 function asRecord(value: unknown): null | UnknownRecord {
@@ -96,7 +102,12 @@ function sanitizeHeadways(record: UnknownRecord, fallback: HeadwayMinutes): Head
   const headway = (period: keyof HeadwayMinutes): number =>
     sanitizeInteger(record[period], fallback[period], MIN_HEADWAY_MINUTES, MAX_HEADWAY_MINUTES)
 
-  return { midday: headway('midday'), night: headway('night'), offPeak: headway('offPeak'), peak: headway('peak') }
+  return {
+midday: headway('midday'),
+night: headway('night'),
+offPeak: headway('offPeak'),
+peak: headway('peak')
+}
 }
 
 function sanitizeInteger(value: unknown, fallback: number, minimum: number, maximum: number): number {
@@ -120,5 +131,8 @@ function sanitizeServiceByRoute(value: unknown, saveWide: LineService): Record<s
 }
 
 function saveWideService(settings: ServiceSettings): LineService {
-  return { carsPerTrain: settings.carsPerTrain, headwayMinutes: settings.headwayMinutes }
+  return {
+carsPerTrain: settings.carsPerTrain,
+headwayMinutes: settings.headwayMinutes
+}
 }

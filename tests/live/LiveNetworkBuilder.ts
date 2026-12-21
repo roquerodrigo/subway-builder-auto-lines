@@ -158,10 +158,13 @@ export class LiveNetworkBuilder {
 
   private async draw(points: readonly Vector[]): Promise<void> {
     try {
-      await this.control.call('draw_track', { autoCrossovers: this.autoCrossovers, points: points.map(rounded) })
+      await this.control.call('draw_track', {
+autoCrossovers: this.autoCrossovers,
+points: points.map(rounded)
+})
     } catch (error) {
       const relative = points.map((point) => rounded(scale(subtract(point, this.origin), 100)))
-      throw new Error(`${String(error)} — points in grid units: ${JSON.stringify(relative)}`)
+      throw new Error(`${String(error)} — points in grid units: ${JSON.stringify(relative)}`, { cause: error })
     }
   }
 
@@ -189,7 +192,11 @@ export class LiveNetworkBuilder {
     const sign = dot(axis, subtract(this.center(neighborId), this.center(stationId))) >= 0 ? 1 : -1
     const tangent = scale(axis, sign)
 
-    return { point: add(this.center(stationId), scale(tangent, HALF_PLATFORM_DEGREES)), sign, tangent }
+    return {
+point: add(this.center(stationId), scale(tangent, HALF_PLATFORM_DEGREES)),
+sign,
+tangent
+}
   }
 
   private neighborsOf(stationId: string): string[] {

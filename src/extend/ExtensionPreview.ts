@@ -27,7 +27,11 @@ export function extensionDrawing(
     stations.push(...passed.filter((at) => at !== undefined))
   }
 
-  return lines.length === 0 ? null : { color, lines, stations }
+  return lines.length === 0 ? null : {
+color,
+lines,
+stations
+}
 }
 
 export function extensionStationList(
@@ -42,7 +46,11 @@ export function extensionStationList(
   const list = (stationId: string, isAddition: boolean): void => {
     if (!listed.has(stationId)) {
       listed.add(stationId)
-      items.push({ isAddition, name: network.index.name(stationId), stationId })
+      items.push({
+isAddition,
+name: network.index.name(stationId),
+stationId
+})
     }
   }
   const [firstStationId] = plan.lineStationIds

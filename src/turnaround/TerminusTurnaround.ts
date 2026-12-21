@@ -16,7 +16,10 @@ export interface NoTurnaround {
 export function noTurnaroundAt(state: GameState, terminusIds: readonly string[]): NoTurnaround | null {
   const stranded = stationsWithoutTurnaround(state, terminusIds)
 
-  return stranded.length === 0 ? null : { kind: 'no-turnaround', stationNames: stranded.map((station) => station.name) }
+  return stranded.length === 0 ? null : {
+kind: 'no-turnaround',
+stationNames: stranded.map((station) => station.name)
+}
 }
 
 export function stationsWithoutTurnaround(state: GameState, terminusIds: readonly string[]): readonly Station[] {
